@@ -9,15 +9,15 @@ function pad(num, width) {
 }
 
 const TIME_GEO_SVG = `<svg class="fg-time-geo" viewBox="0 0 460 156" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-  <polygon points="198,6 264,72 198,138 132,72" stroke-width="0.95" opacity="0.72"/>
-  <polygon points="198,22 248,72 198,122 148,72" stroke-width="0.55" stroke-dasharray="3 4" opacity="0.4"/>
-  <polygon points="268,42 312,86 268,130 224,86" fill="currentColor" fill-opacity="0.03" stroke-width="0.85" opacity="0.64"/>
-  <polygon points="268,58 296,86 268,114 240,86" stroke-width="0.5" stroke-dasharray="2.5 3.5" opacity="0.34"/>
-  <line x1="130" y1="56" x2="174" y2="12" stroke-width="0.72" opacity="0.46"/>
-  <line x1="280" y1="134" x2="318" y2="96" stroke-width="0.72" opacity="0.46"/>
+  <polygon points="206,6 272,72 206,138 140,72" stroke-width="0.95" opacity="0.72"/>
+  <polygon points="206,22 256,72 206,122 156,72" stroke-width="0.55" stroke-dasharray="3 4" opacity="0.4"/>
+  <polygon points="276,42 320,86 276,130 232,86" fill="currentColor" fill-opacity="0.03" stroke-width="0.85" opacity="0.64"/>
+  <polygon points="276,58 304,86 276,114 248,86" stroke-width="0.5" stroke-dasharray="2.5 3.5" opacity="0.34"/>
+  <line x1="138" y1="56" x2="182" y2="12" stroke-width="0.72" opacity="0.46"/>
+  <line x1="288" y1="134" x2="326" y2="96" stroke-width="0.72" opacity="0.46"/>
   <line x1="72" y1="114" x2="388" y2="38" stroke-width="0.65" opacity="0.46"/>
-  <g transform="translate(104 54) rotate(-14)" opacity="0.64">${OCCULT_GLYPHS.crescent}</g>
-  <g transform="translate(342 104)" opacity="0.64">${OCCULT_GLYPHS.diamondStar}</g>
+  <g transform="translate(112 54) rotate(-14)" opacity="0.64">${OCCULT_GLYPHS.crescent}</g>
+  <g transform="translate(348 104)" opacity="0.64">${OCCULT_GLYPHS.diamondStar}</g>
 </svg>`;
 
 function renderTimeDisplay(timeText) {

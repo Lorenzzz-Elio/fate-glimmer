@@ -11,14 +11,17 @@ function once(resolve) {
   };
 }
 
-function createOverlay(title, bodyHtml, footerHtml, onCancel) {
+function createOverlay(title, bodyHtml, footerHtml, onCancel, headExtraHtml = '') {
   const backdrop = document.createElement('div');
   backdrop.className = 'fg-dialog-backdrop';
   syncThemeTokens(backdrop);
   backdrop.innerHTML = `
     <div class="fg-dialog" role="dialog" aria-modal="true" aria-label="${escapeHtml(title)}">
       <div class="fg-dialog-head">
-        <span class="fg-dialog-title">${escapeHtml(title)}</span>
+        <div class="fg-dialog-head-main">
+          <span class="fg-dialog-title">${escapeHtml(title)}</span>
+          ${headExtraHtml}
+        </div>
         <button type="button" class="fg-icon-btn" data-fg-close aria-label="关闭">${ICONS.close}</button>
       </div>
       <div class="fg-dialog-body">${bodyHtml}</div>
@@ -242,18 +245,20 @@ export function openUpdateDialog({ localVersion, remoteVersion, changelogText, o
     const { backdrop, close } = createOverlay(
       '发现新版本',
       `
-        <div class="fg-update-meta">
-          <span class="fg-version-num">v${escapeHtml(localVersion)}</span>
-          <span aria-hidden="true">→</span>
-          <span class="fg-version-num fg-update-next">v${escapeHtml(remoteVersion)}</span>
-        </div>
         <div class="fg-update-log">${escapeHtml(bodyText)}</div>
         <div class="fg-update-error" data-fg-error aria-live="polite"></div>
       `,
       `
-        <button type="button" class="fg-btn" data-fg-confirm>更新并刷新</button>
+        <button type="button" class="fg-btn" data-fg-confirm>更新</button>
       `,
       () => finish(false),
+      `
+        <div class="fg-update-meta">
+          <span class="fg-version-num">v${escapeHtml(localVersion)}</span>
+          ${ICONS.arrowRight}
+          <span class="fg-version-num">v${escapeHtml(remoteVersion)}</span>
+        </div>
+      `,
     );
 
     backdrop.querySelector('.fg-dialog')?.classList.add('fg-dialog-wide');
@@ -274,7 +279,7 @@ export function openUpdateDialog({ localVersion, remoteVersion, changelogText, o
       } catch (error) {
         updating = false;
         confirmBtn.disabled = false;
-        confirmBtn.textContent = '更新并刷新';
+        confirmBtn.textContent = '更新';
         if (errorEl) {
           errorEl.textContent = error?.message || String(error);
         }

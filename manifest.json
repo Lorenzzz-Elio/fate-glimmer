@@ -6,7 +6,7 @@
   "js": "dist/index.js",
   "css": "dist/style.css",
   "author": "千秋梦",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "homePage": "https://github.com/Lorenzzz-Elio/fate-glimmer",
   "description": "轻量长篇角色扮演结构化记忆与上下文压缩扩展"
 }

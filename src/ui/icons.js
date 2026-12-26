@@ -26,6 +26,7 @@ export const ICONS = {
   edit: svg('<path d="M4.5 19.5l3.6-.8L18.8 8a2.12 2.12 0 0 0-3-3L5.3 15.7z"/>'),
   trash: svg('<path d="M4.5 7h15M9.5 4.5h5M7.2 7l.9 11.4a1.5 1.5 0 0 0 1.5 1.4h4.8a1.5 1.5 0 0 0 1.5-1.4L16.8 7"/>'),
   chevron: svg('<path d="M9.5 6.5L15 12l-5.5 5.5"/>'),
+  arrowRight: svg('<path d="M5 12h14M13.5 6.5L19 12l-5.5 5.5"/>'),
   check: svg('<path d="M5.5 12.5l4.2 4.2L18.5 8"/>', 'fg-check-svg', '2.2'),
   selectAll: svg(
     '<rect x="4.5" y="4.5" width="12" height="12" rx="2.5"/><path d="M8.5 19.5H17a2.5 2.5 0 0 0 2.5-2.5V8.5"/><path d="M7.6 10.6l2.2 2.2 3.8-4.2"/>',
