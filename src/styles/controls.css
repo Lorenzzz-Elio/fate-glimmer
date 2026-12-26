@@ -1,0 +1,343 @@
+/* Shared frosted interactive controls (hidden native inputs, zero scale jitter, aligned SVG) */
+.fg-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: var(--fg-radius-sm);
+  border: 1px solid var(--fg-line);
+  background: var(--fg-glass-card);
+  box-shadow: var(--fg-spec);
+  color: var(--fg-text);
+  font-family: inherit;
+  font-size: 0.83em;
+  font-weight: 500;
+  line-height: normal;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 0.22s var(--fg-ease),
+    border-color 0.22s var(--fg-ease),
+    color 0.22s var(--fg-ease),
+    box-shadow 0.24s var(--fg-ease),
+    opacity 0.18s ease;
+}
+
+.fg-btn > span {
+  display: inline-flex;
+  align-items: center;
+  line-height: normal;
+  text-box: trim-both cap alphabetic;
+}
+
+.fg-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--fg-brass) 9%, var(--fg-glass-card-hover));
+  border-color: var(--fg-brass-line-strong);
+  box-shadow:
+    var(--fg-spec),
+    0 4px 14px color-mix(in srgb, var(--fg-shadow) 18%, transparent),
+    0 0 10px color-mix(in srgb, var(--fg-brass) 10%, transparent);
+}
+
+.fg-btn:active:not(:disabled) {
+  background: var(--fg-glass-active);
+  border-color: var(--fg-brass-line-strong);
+  box-shadow: inset 0 1px 4px color-mix(in srgb, var(--fg-shadow) 26%, transparent);
+}
+
+.fg-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.fg-btn-sm {
+  height: 30px;
+  padding: 0 11px;
+  font-size: 0.78em;
+}
+
+.fg-icon-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--fg-muted);
+  line-height: 0;
+  cursor: pointer;
+  flex: 0 0 auto;
+  transition:
+    background 0.2s var(--fg-ease),
+    color 0.2s var(--fg-ease),
+    border-color 0.2s var(--fg-ease),
+    box-shadow 0.2s var(--fg-ease);
+}
+
+.fg-icon-btn:hover {
+  background: color-mix(in srgb, var(--fg-brass) 8%, var(--fg-glass-card-hover));
+  border-color: var(--fg-brass-line);
+  color: var(--fg-text);
+}
+
+.fg-icon-btn:active {
+  background: var(--fg-glass-active);
+  border-color: var(--fg-brass-line-strong);
+  box-shadow: inset 0 1px 3px color-mix(in srgb, var(--fg-shadow) 24%, transparent);
+}
+
+/* Higher specificity beats SillyTavern's global input[type='checkbox'] rule. */
+.fg-overlay input[type='checkbox'].fg-native-hidden,
+.fg-dialog-backdrop input[type='checkbox'].fg-native-hidden {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  width: 1px;
+  height: 1px;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  box-shadow: none;
+  filter: none;
+  transform: none;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.fg-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0;
+  line-height: 0;
+  cursor: pointer;
+}
+
+.fg-switch-track {
+  position: relative;
+  display: block;
+  width: 38px;
+  height: 22px;
+  border-radius: 999px;
+  border: 1px solid var(--fg-line);
+  background: var(--fg-glass-card);
+  transition: background 0.24s var(--fg-ease), border-color 0.24s var(--fg-ease);
+}
+
+.fg-switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--fg-muted);
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--fg-shadow) 28%, transparent);
+  transition:
+    transform 0.3s var(--fg-expo),
+    background 0.24s var(--fg-ease),
+    box-shadow 0.24s var(--fg-ease);
+}
+
+.fg-switch input:checked + .fg-switch-track {
+  border-color: var(--fg-brass-line-strong);
+  background: var(--fg-glass-active);
+}
+
+.fg-switch input:checked + .fg-switch-track .fg-switch-thumb {
+  transform: translateX(16px);
+  background: color-mix(in srgb, var(--fg-brass) 45%, var(--fg-text));
+  box-shadow:
+    0 1px 4px color-mix(in srgb, var(--fg-shadow) 28%, transparent),
+    0 0 8px color-mix(in srgb, var(--fg-brass) 28%, transparent);
+}
+
+.fg-switch input:focus-visible + .fg-switch-track {
+  outline: 1px solid var(--fg-brass-line-strong);
+  outline-offset: 2px;
+}
+
+.fg-check {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0;
+  line-height: 0;
+  cursor: pointer;
+}
+
+.fg-check-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 6px;
+  border: 1px solid var(--fg-line);
+  background: var(--fg-glass-card);
+  color: transparent;
+  transition:
+    background 0.22s var(--fg-ease),
+    border-color 0.22s var(--fg-ease),
+    color 0.22s var(--fg-ease);
+}
+
+.fg-check-box .fg-icon {
+  width: 12px;
+  height: 12px;
+}
+
+.fg-check-box .fg-check-svg path {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  transition: stroke-dashoffset 0.26s var(--fg-expo);
+}
+
+.fg-check input:checked + .fg-check-box {
+  border-color: var(--fg-brass-line-strong);
+  background: var(--fg-glass-active);
+  color: var(--fg-text);
+}
+
+.fg-check input:checked + .fg-check-box .fg-check-svg path {
+  stroke-dashoffset: 0;
+}
+
+.fg-check input:focus-visible + .fg-check-box {
+  outline: 1px solid var(--fg-brass-line-strong);
+  outline-offset: 2px;
+}
+
+.fg-overlay :is(.fg-input, .fg-textarea, .fg-select),
+.fg-dialog-backdrop :is(.fg-input, .fg-textarea, .fg-select) {
+  appearance: none;
+  width: 100%;
+  margin: 0 !important;
+  padding: 8px 11px !important;
+  border-radius: var(--fg-radius-sm) !important;
+  border: 1px solid var(--fg-line) !important;
+  background: var(--fg-glass-input) !important;
+  background-image: none !important;
+  color: var(--fg-text) !important;
+  font-family: var(--fg-font) !important;
+  font-size: 0.84em;
+  line-height: 1.5;
+  outline: none !important;
+  box-shadow: none !important;
+  transition: border-color 0.2s var(--fg-ease), background 0.2s var(--fg-ease);
+}
+
+.fg-select-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.fg-select-wrap .fg-select-arrow {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  color: var(--fg-brass);
+  transform: translateY(-50%) rotate(90deg);
+  pointer-events: none;
+}
+
+.fg-select-wrap .fg-select-arrow .fg-icon {
+  width: 100%;
+  height: 100%;
+}
+
+.fg-overlay .fg-select,
+.fg-dialog-backdrop .fg-select {
+  padding-right: 28px !important;
+}
+
+.fg-overlay .fg-select option,
+.fg-dialog-backdrop .fg-select option {
+  background: var(--fg-surface);
+  color: var(--fg-text);
+}
+
+.fg-overlay :is(.fg-input, .fg-textarea)::placeholder,
+.fg-dialog-backdrop :is(.fg-input, .fg-textarea)::placeholder {
+  color: var(--fg-muted) !important;
+  opacity: 0.72 !important;
+}
+
+.fg-overlay :is(.fg-input, .fg-textarea, .fg-select):is(:hover, :focus),
+.fg-dialog-backdrop :is(.fg-input, .fg-textarea, .fg-select):is(:hover, :focus) {
+  border-color: var(--fg-brass-line-strong) !important;
+  background-color: var(--fg-glass-card-hover) !important;
+  box-shadow: none !important;
+}
+
+.fg-textarea {
+  resize: vertical;
+  min-height: 60px;
+}
+
+.fg-input[type='number'] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.fg-input[type='number']::-webkit-outer-spin-button,
+.fg-input[type='number']::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.fg-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 20px;
+  min-width: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  border: 1px solid var(--fg-brass-line);
+  background: var(--fg-brass-soft);
+  font-size: 0.72em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-box: trim-both cap alphabetic;
+  color: var(--fg-subtle);
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.fg-meta {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.76em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: var(--fg-muted);
+  white-space: nowrap;
+}

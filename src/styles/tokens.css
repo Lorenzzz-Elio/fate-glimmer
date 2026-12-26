@@ -1,0 +1,151 @@
+/* 一刻命运粼粼 - scoped design tokens (zero hardcoded palette, derived from synced host anchors) */
+.fg-overlay,
+.fg-dialog-backdrop {
+  --fg-font: var(--mainFontFamily, inherit);
+  --fg-serif: 'Songti SC', 'Noto Serif SC', 'Source Han Serif SC', 'STSong', 'FangSong', 'Baskerville', Georgia, serif;
+  --fg-size: var(--mainFontSize, 15px);
+  --fg-text: var(--SmartThemeBodyColor, currentColor);
+  --fg-muted: color-mix(in srgb, var(--fg-text) 56%, transparent);
+  --fg-subtle: color-mix(in srgb, var(--fg-text) 74%, transparent);
+  --fg-accent: var(--fg-text);
+  --fg-surface: var(--SmartThemeBlurTintColor, Canvas);
+  --fg-shadow: CanvasText;
+  --fg-lit: Canvas;
+
+  /* Single source of truth for translucency and concave relief opacities (dark default). */
+  --fg-spec-alpha: 11%;
+  --fg-overlay-alpha: 24%;
+  --fg-glass-alpha: 58%;
+  --fg-dialog-alpha: 76%;
+  --fg-clock-rim-op: 0.105;
+  --fg-clock-wall-op: 0.28;
+  --fg-clock-groove-op: 0.19;
+  --fg-clock-hour-op: 0.28;
+  --fg-clock-min-op: 0.23;
+  --fg-clock-hand-rim-pct: 32%;
+  --fg-clock-hand-wall-pct: 68%;
+  --fg-clock-pivot-rim-op: 0.12;
+  --fg-clock-pivot-groove-op: 0.25;
+  --fg-clock-pivot-wall-op: 0.34;
+  --fg-num-hi-pct: 30%;
+  --fg-num-lo-pct: 72%;
+  --fg-num-halo-pct: 48%;
+  --fg-num-hi-hover-pct: 38%;
+  --fg-num-lo-hover-pct: 78%;
+  --fg-num-halo-hover-pct: 54%;
+  --fg-plaster-hatch-alpha: 8%;
+  --fg-reflect-op: 0.22;
+
+  --fg-brass: var(--fg-accent);
+  --fg-brass-soft: color-mix(in srgb, var(--fg-accent) 11%, transparent);
+  --fg-brass-line: color-mix(in srgb, var(--fg-accent) 26%, color-mix(in srgb, var(--fg-text) 10%, transparent));
+  --fg-brass-line-strong: color-mix(in srgb, var(--fg-accent) 44%, color-mix(in srgb, var(--fg-text) 16%, transparent));
+
+  --fg-overlay-bg: color-mix(in srgb, var(--fg-surface) var(--fg-overlay-alpha), transparent);
+  --fg-glass-base: color-mix(in srgb, var(--fg-surface) var(--fg-glass-alpha), transparent);
+  --fg-dialog-base: color-mix(in srgb, var(--fg-surface) var(--fg-dialog-alpha), transparent);
+  --fg-glass-card: color-mix(in srgb, var(--fg-text) 5%, transparent);
+  --fg-glass-card-hover: color-mix(in srgb, var(--fg-text) 8.5%, transparent);
+  --fg-glass-active: color-mix(in srgb, var(--fg-brass) 12%, color-mix(in srgb, var(--fg-text) 8%, transparent));
+  --fg-glass-input: color-mix(in srgb, var(--fg-text) 3.5%, transparent);
+
+  /* Avoid theme border/shadow vars that may be transparent or inverted. */
+  --fg-line: color-mix(in srgb, var(--fg-text) 13%, transparent);
+  --fg-line-soft: color-mix(in srgb, var(--fg-text) 8%, transparent);
+  --fg-line-strong: color-mix(in srgb, var(--fg-text) 20%, transparent);
+  --fg-spec: inset 0 1px 0 color-mix(in srgb, var(--fg-lit) var(--fg-spec-alpha), transparent);
+
+  --fg-clock-ink: var(--fg-shadow);
+  --fg-clock-rim: var(--fg-lit);
+  --fg-title-hi: color-mix(in srgb, var(--fg-text) 72%, var(--fg-lit));
+  --fg-title-mid: color-mix(in srgb, var(--fg-brass) 84%, var(--fg-lit));
+  --fg-title-lo: var(--fg-text);
+  --fg-num-hi: color-mix(in srgb, var(--fg-lit) var(--fg-num-hi-pct), transparent);
+  --fg-num-lo: color-mix(in srgb, var(--fg-shadow) var(--fg-num-lo-pct), transparent);
+  --fg-num-halo: color-mix(in srgb, var(--fg-shadow) var(--fg-num-halo-pct), transparent);
+  --fg-num-hi-hover: color-mix(in srgb, var(--fg-lit) var(--fg-num-hi-hover-pct), transparent);
+  --fg-num-lo-hover: color-mix(in srgb, var(--fg-shadow) var(--fg-num-lo-hover-pct), transparent);
+  --fg-num-halo-hover: color-mix(in srgb, var(--fg-shadow) var(--fg-num-halo-hover-pct), transparent);
+
+  --fg-radius-xl: 24px;
+  --fg-radius-lg: 14px;
+  --fg-radius-md: 10px;
+  --fg-radius-sm: 8px;
+  --fg-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --fg-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --fg-water-ease: cubic-bezier(0.16, 0.84, 0.32, 1);
+
+  font-family: var(--fg-font);
+  font-size: var(--fg-size);
+  color: var(--fg-text);
+  box-sizing: border-box;
+}
+
+:is(.fg-overlay, .fg-dialog-backdrop)[data-fg-polarity='light'] {
+  --fg-spec-alpha: 42%;
+  --fg-overlay-alpha: 22%;
+  --fg-glass-alpha: 56%;
+  --fg-dialog-alpha: 74%;
+  --fg-clock-rim-op: 0.55;
+  --fg-clock-wall-op: 0.13;
+  --fg-clock-groove-op: 0.065;
+  --fg-clock-hour-op: 0.14;
+  --fg-clock-min-op: 0.11;
+  --fg-clock-hand-rim-pct: 90%;
+  --fg-clock-hand-wall-pct: 85%;
+  --fg-clock-pivot-rim-op: 0.55;
+  --fg-clock-pivot-groove-op: 0.09;
+  --fg-clock-pivot-wall-op: 0.16;
+  --fg-num-hi-pct: 72%;
+  --fg-num-lo-pct: 18%;
+  --fg-num-halo-pct: 10%;
+  --fg-num-hi-hover-pct: 84%;
+  --fg-num-lo-hover-pct: 24%;
+  --fg-num-halo-hover-pct: 14%;
+  --fg-plaster-hatch-alpha: 4%;
+  --fg-reflect-op: 0.18;
+}
+
+.fg-overlay *,
+.fg-overlay *::before,
+.fg-overlay *::after,
+.fg-dialog-backdrop *,
+.fg-dialog-backdrop *::before,
+.fg-dialog-backdrop *::after {
+  box-sizing: border-box;
+}
+
+.fg-overlay button,
+.fg-dialog-backdrop button {
+  margin: 0;
+  text-shadow: none;
+}
+
+/* Override SillyTavern's #extensionsMenu > div align-items: baseline specificity */
+#extensionsMenu > #fg-extensions-menu-btn {
+  display: flex;
+  align-items: center;
+  column-gap: 10px;
+}
+
+#extensionsMenu > #fg-extensions-menu-btn .fg-menu-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.18em;
+  height: 1.18em;
+  line-height: 0;
+  flex: 0 0 auto;
+}
+
+#extensionsMenu > #fg-extensions-menu-btn .fg-menu-icon .fg-icon {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#extensionsMenu > #fg-extensions-menu-btn .fg-menu-text {
+  display: inline-flex;
+  align-items: center;
+  line-height: 1.2;
+}

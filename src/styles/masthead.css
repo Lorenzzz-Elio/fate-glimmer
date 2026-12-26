@@ -1,0 +1,397 @@
+/* Classical editorial masthead & quiet mirror-reflection title transitions */
+.fg-masthead {
+  position: relative;
+  z-index: 3;
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 18px 24px 0;
+  border-bottom: 1px solid var(--fg-line-soft);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--fg-text) 2.5%, transparent) 0%, transparent 100%);
+}
+
+.fg-masthead::after {
+  content: '';
+  position: absolute;
+  inset: 0 22% auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--fg-brass) 34%, transparent) 50%, transparent 100%);
+  pointer-events: none;
+}
+
+.fg-masthead-core {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+}
+
+.fg-masthead-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 36px;
+}
+
+.fg-masthead-meta {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  z-index: 3;
+}
+
+.fg-masthead-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  width: 100%;
+  max-width: 580px;
+}
+
+.fg-masthead-rule {
+  position: relative;
+  flex: 1 1 auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent 0%, var(--fg-brass-line-strong) 100%);
+  opacity: 0.72;
+  overflow: visible;
+}
+
+.fg-masthead-rule::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 0%, var(--fg-brass) 50%, transparent 100%);
+  opacity: 0;
+  transform: scaleX(0.18);
+  transform-origin: right center;
+  pointer-events: none;
+}
+
+.fg-masthead-rule::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: -2px;
+  width: 4px;
+  height: 4px;
+  background: var(--fg-brass);
+  opacity: 0.76;
+  transform: translateY(-50%) rotate(45deg);
+}
+
+.fg-masthead-rule-r {
+  background: linear-gradient(270deg, transparent 0%, var(--fg-brass-line-strong) 100%);
+}
+
+.fg-masthead-rule-r::before {
+  transform-origin: left center;
+}
+
+.fg-masthead-rule-r::after {
+  right: auto;
+  left: -2px;
+}
+
+.fg-masthead.is-rippling .fg-masthead-rule::before {
+  animation: fg-rule-spread-l 1.2s var(--fg-water-ease) both;
+}
+
+.fg-masthead.is-rippling .fg-masthead-rule-r::before {
+  animation: fg-rule-spread-r 1.2s var(--fg-water-ease) both;
+}
+
+@keyframes fg-rule-spread-l {
+  0% { opacity: 0; transform: translateX(0) scaleX(0.18); }
+  28% { opacity: 0.65; }
+  100% { opacity: 0; transform: translateX(-44%) scaleX(0.9); }
+}
+
+@keyframes fg-rule-spread-r {
+  0% { opacity: 0; transform: translateX(0) scaleX(0.18); }
+  28% { opacity: 0.65; }
+  100% { opacity: 0; transform: translateX(44%) scaleX(0.9); }
+}
+
+/* Title stage width follows --fg-title-chars so flanking rules glide smoothly instead of snapping on DOM cleanup */
+.fg-masthead-title-stage {
+  --fg-title-track: 0.24em;
+  position: relative;
+  height: 1.16em;
+  width: calc(var(--fg-title-chars, 5) * (1em + var(--fg-title-track)) + var(--fg-title-track));
+  font-size: 1.86em;
+  flex: 0 0 auto;
+  transition: width 0.92s var(--fg-water-ease);
+}
+
+.fg-title-layer {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  margin: 0;
+  font-size: 1em;
+  font-weight: 600;
+  line-height: 1.16;
+  white-space: nowrap;
+  text-align: center;
+  transform: translateX(-50%);
+}
+
+.fg-title-main-wrap {
+  display: block;
+  position: relative;
+  z-index: 1;
+}
+
+.fg-title-main,
+.fg-title-reflect {
+  display: block;
+  padding-left: var(--fg-title-track);
+  font-family: var(--fg-serif);
+  font-weight: 600;
+  letter-spacing: var(--fg-title-track);
+}
+
+.fg-title-main {
+  background: linear-gradient(180deg, var(--fg-title-hi) 0%, var(--fg-title-mid) 52%, var(--fg-title-lo) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
+/* Crisp inverted waterline reflection anchored below the glyphs, fading out cleanly before the subtitle */
+.fg-title-reflect {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 0;
+  color: var(--fg-text);
+  transform-origin: 50% 94%;
+  transform: scaleY(-0.56);
+  filter: blur(0.35px);
+  opacity: var(--fg-reflect-op);
+  -webkit-mask-image: linear-gradient(
+    0deg,
+    color-mix(in srgb, var(--fg-shadow) 76%, transparent) 0%,
+    color-mix(in srgb, var(--fg-shadow) 24%, transparent) 34%,
+    transparent 62%
+  );
+  mask-image: linear-gradient(
+    0deg,
+    color-mix(in srgb, var(--fg-shadow) 76%, transparent) 0%,
+    color-mix(in srgb, var(--fg-shadow) 24%, transparent) 34%,
+    transparent 62%
+  );
+  pointer-events: none;
+  user-select: none;
+}
+
+.fg-title-layer.is-leaving {
+  z-index: 0;
+  pointer-events: none;
+}
+
+.fg-title-layer.is-leaving .fg-title-main-wrap {
+  will-change: transform, opacity, filter;
+  animation: fg-title-dissolve 0.86s var(--fg-water-ease) forwards;
+}
+
+.fg-title-layer.is-leaving .fg-title-reflect {
+  will-change: transform, opacity, filter;
+  animation: fg-reflect-dissolve 0.92s var(--fg-water-ease) forwards;
+}
+
+.fg-title-layer.is-entering {
+  z-index: 1;
+}
+
+/* Separate radial alpha mask on wrapper from background-clip:text on .fg-title-main */
+.fg-title-layer.is-entering .fg-title-main-wrap {
+  will-change: transform, opacity, filter;
+  -webkit-mask-image: radial-gradient(
+    ellipse closest-side at 50% 50%,
+    var(--fg-shadow) 54%,
+    color-mix(in srgb, var(--fg-shadow) 42%, transparent) 78%,
+    transparent 100%
+  );
+  mask-image: radial-gradient(
+    ellipse closest-side at 50% 50%,
+    var(--fg-shadow) 54%,
+    color-mix(in srgb, var(--fg-shadow) 42%, transparent) 78%,
+    transparent 100%
+  );
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  animation: fg-title-emerge 1.18s var(--fg-water-ease) 0.06s both;
+}
+
+.fg-title-layer.is-entering .fg-title-reflect {
+  will-change: transform, opacity, filter;
+  animation: fg-reflect-settle 1.24s var(--fg-water-ease) 0.1s both;
+}
+
+@keyframes fg-title-dissolve {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scaleX(1);
+    filter: blur(0px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(6px) scaleX(1.035);
+    filter: blur(4px);
+  }
+}
+
+@keyframes fg-reflect-dissolve {
+  0% {
+    opacity: var(--fg-reflect-op);
+    transform: scaleY(-0.56) scaleX(1);
+    filter: blur(0.35px);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleY(-0.76) scaleX(1.06);
+    filter: blur(3.5px);
+  }
+}
+
+@keyframes fg-title-emerge {
+  0% {
+    opacity: 0;
+    transform: translateY(-5px) scaleX(0.97);
+    filter: blur(4px);
+    -webkit-mask-size: 12% 70%;
+    mask-size: 12% 70%;
+  }
+  32% {
+    opacity: 0.78;
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scaleX(1);
+    filter: blur(0px);
+    -webkit-mask-size: 280% 420%;
+    mask-size: 280% 420%;
+  }
+}
+
+@keyframes fg-reflect-settle {
+  0% {
+    opacity: 0;
+    transform: scaleY(-0.38) scaleX(0.94);
+    filter: blur(3px);
+  }
+  58% {
+    opacity: calc(var(--fg-reflect-op) * 1.08);
+    transform: scaleY(-0.66) scaleX(1.02);
+    filter: blur(1.2px);
+  }
+  100% {
+    opacity: var(--fg-reflect-op);
+    transform: scaleY(-0.56) scaleX(1);
+    filter: blur(0.35px);
+  }
+}
+
+/* Subtitle cross-dissolve stage */
+.fg-masthead-sub-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 1.05em;
+}
+
+.fg-masthead-sub {
+  grid-area: 1 / 1;
+  padding-left: 0.34em;
+  font-family: var(--fg-serif);
+  font-size: 0.66em;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.34em;
+  color: color-mix(in srgb, var(--fg-brass) 64%, var(--fg-muted));
+  opacity: 0.84;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.fg-masthead-sub.is-leaving {
+  pointer-events: none;
+  will-change: transform, opacity, filter;
+  animation: fg-sub-leave 0.72s var(--fg-water-ease) forwards;
+}
+
+.fg-masthead-sub.is-entering {
+  will-change: transform, opacity, filter;
+  animation: fg-sub-enter 0.98s var(--fg-water-ease) 0.14s both;
+}
+
+@keyframes fg-sub-leave {
+  0% { opacity: 0.84; transform: translateY(0); filter: blur(0px); }
+  100% { opacity: 0; transform: translateY(3px); filter: blur(2.5px); }
+}
+
+@keyframes fg-sub-enter {
+  0% { opacity: 0; transform: translateY(-2px); filter: blur(2.5px); }
+  100% { opacity: 0.84; transform: translateY(0); filter: blur(0px); }
+}
+
+@media (max-width: 680px) {
+  .fg-masthead {
+    padding: 15px 16px 0;
+    gap: 7px;
+  }
+
+  .fg-masthead-core {
+    gap: 13px;
+  }
+
+  .fg-masthead-head {
+    padding: 0 34px;
+  }
+
+  .fg-masthead-title-row {
+    gap: 12px;
+  }
+
+  .fg-masthead-title-stage {
+    --fg-title-track: 0.18em;
+    font-size: 1.44em;
+  }
+
+  .fg-masthead-sub {
+    padding-left: 0.26em;
+    letter-spacing: 0.26em;
+  }
+}
+
+@media (max-height: 540px) {
+  .fg-masthead {
+    padding: 10px 16px 0;
+    gap: 5px;
+  }
+
+  .fg-masthead-core {
+    gap: 8px;
+  }
+
+  .fg-masthead-sub-stage {
+    display: none;
+  }
+}
