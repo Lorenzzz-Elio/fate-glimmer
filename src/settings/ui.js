@@ -1,6 +1,6 @@
-import { PROTOCOL_TARGETS, SUMMARY_MODES } from '../core/constants.js';
+import { PROMPT_KEYS, PROTOCOL_TARGETS, SUMMARY_MODES } from '../core/constants.js';
 import { PROMPT_REGISTRY } from '../core/prompts-registry.js';
-import { openUpdateDialog } from '../ui/dialogs.js';
+import { openSecondaryApiDialog, openUpdateDialog } from '../ui/dialogs.js';
 import { ICONS, escapeHtml } from '../ui/icons.js';
 import { checkForUpdate, getUpdateState, performExtensionUpdate } from '../update/data.js';
 
@@ -30,14 +30,12 @@ export function renderSettingsView(container, api) {
   const updateState = getUpdateState();
   const isPresetTarget = s.inject.protocolTarget === PROTOCOL_TARGETS.PRESET;
   const activeProtocolDepth = isPresetTarget ? s.inject.protocolPresetDepth : s.inject.protocolChatDepth;
+  const digestViaSecondary = Boolean(s.secondaryApi?.useForDigest);
 
-  const promptCards = PROMPT_REGISTRY.map(def => {
+  function renderPromptItem(def) {
     const customVal = s.prompts?.[def.key] || '';
     const displayVal = customVal || def.defaultText;
     const isCustom = customVal.trim().length > 0;
-    const placeholdersHtml = def.placeholders.length
-      ? `<div class="fg-tag-row">${def.placeholders.map(p => `<span class="fg-pill">${escapeHtml(p)}</span>`).join('')}</div>`
-      : '';
 
     return `
       <div class="fg-prompt-item" data-prompt-key="${escapeHtml(def.key)}">
@@ -48,11 +46,29 @@ export function renderSettingsView(container, api) {
           </div>
           <button type="button" class="fg-icon-btn" data-action="reset-prompt" data-key="${escapeHtml(def.key)}" aria-label="还原默认" title="还原默认">${ICONS.reset}</button>
         </div>
-        ${placeholdersHtml}
         <textarea id="${escapeHtml(def.domId)}" class="fg-textarea fg-prompt-area" data-prompt-input="${escapeHtml(def.key)}" rows="${def.rows}">${escapeHtml(displayVal)}</textarea>
       </div>
     `;
-  }).join('');
+  }
+
+  const protocolPrompt = PROMPT_REGISTRY.find(d => d.key === PROMPT_KEYS.EXTRACT_PROTOCOL);
+  const secondaryPrompt = PROMPT_REGISTRY.find(d => d.key === PROMPT_KEYS.EXTRACT_STANDALONE);
+  const otherPrompts = PROMPT_REGISTRY.filter(
+    d => d.key !== PROMPT_KEYS.EXTRACT_PROTOCOL && d.key !== PROMPT_KEYS.EXTRACT_STANDALONE,
+  );
+
+  const promptSwapHtml = protocolPrompt && secondaryPrompt ? `
+    <div class="fg-prompt-swap${digestViaSecondary ? ' is-secondary' : ''}" data-fg-prompt-swap>
+      <div class="fg-prompt-slot is-protocol" data-fg-slot="protocol"${digestViaSecondary ? ' aria-hidden="true" inert' : ''}>
+        <div class="fg-prompt-slot-inner">${renderPromptItem(protocolPrompt)}</div>
+      </div>
+      <div class="fg-prompt-slot is-secondary" data-fg-slot="secondary"${!digestViaSecondary ? ' aria-hidden="true" inert' : ''}>
+        <div class="fg-prompt-slot-inner">${renderPromptItem(secondaryPrompt)}</div>
+      </div>
+    </div>
+  ` : '';
+
+  const promptCards = promptSwapHtml + otherPrompts.map(renderPromptItem).join('');
 
   container.innerHTML = `
     <div class="fg-view-stack">
@@ -74,28 +90,30 @@ export function renderSettingsView(container, api) {
           <section class="fg-group-card">
             <div class="fg-group-head">注入</div>
             ${switchRow('当前状态', s.inject.state, 'data-bind="inject.state"')}
-            ${switchRow('故事记忆', s.inject.memory, 'data-bind="inject.memory"')}
-            <div class="fg-setting-row">
+            <div class="fg-setting-row${digestViaSecondary ? ' is-disabled' : ''}" data-protocol-row>
               <span class="fg-setting-label">格式位置</span>
               <div class="fg-select-wrap">
-                <select class="fg-select" data-protocol-target>
+                <select class="fg-select" data-protocol-target${digestViaSecondary ? ' disabled' : ''}>
                   <option value="${PROTOCOL_TARGETS.CHAT}"${!isPresetTarget ? ' selected' : ''}>聊天中</option>
                   <option value="${PROTOCOL_TARGETS.PRESET}"${isPresetTarget ? ' selected' : ''}>预设中</option>
                 </select>
                 <span class="fg-select-arrow" aria-hidden="true">${ICONS.chevron}</span>
               </div>
             </div>
-            ${numberRow('格式深度', activeProtocolDepth, 'data-protocol-depth', 0, 10000)}
+            <div class="fg-setting-row${digestViaSecondary ? ' is-disabled' : ''}" data-protocol-row>
+              <span class="fg-setting-label">格式深度</span>
+              <input type="number" class="fg-input fg-input-num" data-protocol-depth value="${activeProtocolDepth}" min="0" max="10000"${digestViaSecondary ? ' disabled' : ''}>
+            </div>
           </section>
-        </div>
 
-        <div class="fg-settings-col">
           <section class="fg-group-card">
             <div class="fg-group-head">隐藏</div>
             ${switchRow('保留最近 N 层', s.visibility.enableKeepRecent, 'data-bind="visibility.enableKeepRecent"')}
             ${numberRow('保留层数', s.visibility.keepRecentCount, 'data-bind="visibility.keepRecentCount"', 0, 500)}
           </section>
+        </div>
 
+        <div class="fg-settings-col">
           <section class="fg-group-card">
             <div class="fg-group-head">总结</div>
             ${switchRow('自动总结', s.summary.autoEnabled, 'data-bind="summary.autoEnabled"')}
@@ -108,6 +126,19 @@ export function renderSettingsView(container, api) {
               </div>
             </div>
             ${numberRow('输出上限', s.summary.maxTokens, 'data-bind="summary.maxTokens"', 100, 16000)}
+          </section>
+
+          <section class="fg-group-card">
+            <div class="fg-group-head">副 API</div>
+            ${switchRow('摘要', Boolean(s.secondaryApi?.useForDigest), 'data-bind="secondaryApi.useForDigest"')}
+            ${switchRow('总结', Boolean(s.secondaryApi?.useForRollup), 'data-bind="secondaryApi.useForRollup"')}
+            <div class="fg-setting-row">
+              <div class="fg-setting-label fg-version-info">
+                <span>接口</span>
+                <span class="fg-version-status" data-fg-api-summary title="${escapeHtml(s.secondaryApi?.model || '')}">${escapeHtml(s.secondaryApi?.model || '')}</span>
+              </div>
+              <button type="button" class="fg-btn fg-btn-sm" data-action="config-secondary-api"><span>配置</span></button>
+            </div>
           </section>
         </div>
       </div>
@@ -128,14 +159,45 @@ export function renderSettingsView(container, api) {
     cursor[parts[parts.length - 1]] = value;
   }
 
+  const promptSwapEl = container.querySelector('[data-fg-prompt-swap]');
+  const protocolSlotEl = container.querySelector('[data-fg-slot="protocol"]');
+  const secondarySlotEl = container.querySelector('[data-fg-slot="secondary"]');
+  const targetSelect = container.querySelector('[data-protocol-target]');
+  const depthInput = container.querySelector('[data-protocol-depth]');
+  const apiSummaryEl = container.querySelector('[data-fg-api-summary]');
+
+  function syncDigestModeUI(useSecondary) {
+    container.querySelectorAll('[data-protocol-row]').forEach(row => {
+      row.classList.toggle('is-disabled', useSecondary);
+    });
+    if (targetSelect) targetSelect.disabled = useSecondary;
+    if (depthInput) depthInput.disabled = useSecondary;
+    promptSwapEl?.classList.toggle('is-secondary', useSecondary);
+    if (protocolSlotEl) {
+      protocolSlotEl.toggleAttribute('aria-hidden', useSecondary);
+      protocolSlotEl.inert = useSecondary;
+    }
+    if (secondarySlotEl) {
+      secondarySlotEl.toggleAttribute('aria-hidden', !useSecondary);
+      secondarySlotEl.inert = !useSecondary;
+    }
+  }
+
   container.querySelectorAll('[data-bind]').forEach(el => {
     const path = el.getAttribute('data-bind');
     const isCheckbox = el.type === 'checkbox';
     const isNumber = el.type === 'number';
 
     el.addEventListener('change', async () => {
-      const value = isCheckbox ? el.checked : (isNumber ? Number(el.value) : el.value);
+      const value = isCheckbox ? el.checked : (isNumber ? Number(el.value) : el.value.trim());
       api.updateSettings(draft => applyPath(draft, path, value));
+      if (path === 'secondaryApi.useForDigest') {
+        syncDigestModeUI(Boolean(value));
+      }
+      if (path === 'enabled' && !value) {
+        const wasExtracting = api.extractRunner.isRunning();
+        api.extractRunner.cancelAll({ silent: !wasExtracting });
+      }
       const affectVisibility = path === 'enabled' || path.startsWith('visibility.');
       const affectBubbles = path === 'enabled';
       await api.reconcile({
@@ -146,8 +208,25 @@ export function renderSettingsView(container, api) {
     });
   });
 
-  const targetSelect = container.querySelector('[data-protocol-target]');
-  const depthInput = container.querySelector('[data-protocol-depth]');
+  container.querySelector('[data-action="config-secondary-api"]')?.addEventListener('click', async () => {
+    const current = api.getSettings().secondaryApi || {};
+    const result = await openSecondaryApiDialog({
+      baseUrl: current.baseUrl,
+      apiKey: current.apiKey,
+      model: current.model,
+      onFetchModels: params => api.llmService.fetchModels(params),
+    });
+    if (!result) return;
+    const next = api.updateSettings(draft => {
+      draft.secondaryApi.baseUrl = result.baseUrl;
+      draft.secondaryApi.apiKey = result.apiKey;
+      draft.secondaryApi.model = result.model;
+    });
+    if (apiSummaryEl) {
+      apiSummaryEl.textContent = next.secondaryApi.model || '';
+      apiSummaryEl.title = next.secondaryApi.model || '';
+    }
+  });
   targetSelect?.addEventListener('change', async () => {
     const target = targetSelect.value;
     const next = api.updateSettings(draft => {

@@ -1,12 +1,16 @@
-import { TAG_NAME } from '../core/constants.js';
+import { EXT_KEY, TAG_NAME } from '../core/constants.js';
 import { normalizeStoryTime } from '../core/time.js';
 import { parseRecord } from '../parser/logic.js';
+
+export function getUid(message, extKey = EXT_KEY) {
+  return message?.extra?.[extKey]?.uid || '';
+}
 
 export function getSwipeId(message) {
   return String(Number.isInteger(message?.swipe_id) && message.swipe_id >= 0 ? message.swipe_id : 0);
 }
 
-export function normalizeClue(clue) {
+function normalizeClue(clue) {
   const name = String(clue?.name || '').trim();
   if (!name) return null;
   const op = clue?.op === 'remove' ? 'remove' : 'upsert';
@@ -77,7 +81,7 @@ export function getActiveSlot(message, extKey) {
   return normalizeSlot(slot);
 }
 
-export function foldState(chat, manualState = null, extKey = 'fateGlimmer', options = {}) {
+export function foldState(chat, manualState = null, extKey = EXT_KEY, options = {}) {
   let time = '';
   const clueMap = new Map();
   const excludeTail = Math.max(0, Number(options?.excludeTail) || 0);
@@ -93,7 +97,7 @@ export function foldState(chat, manualState = null, extKey = 'fateGlimmer', opti
           time = slot.time;
         }
 
-        const uid = msg.extra?.[extKey]?.uid || '';
+        const uid = getUid(msg, extKey);
         for (const clue of slot.clues) {
           const key = clue.name.trim();
           if (!key) continue;

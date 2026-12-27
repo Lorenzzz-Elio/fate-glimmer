@@ -1,5 +1,6 @@
 import { EXT_KEY, SUMMARY_MODES } from '../core/constants.js';
-import { deleteMessageDigest, getActiveSlot, setMessageDigest } from '../state/data.js';
+import { deleteMessageDigest, setMessageDigest } from '../state/data.js';
+import { getActiveSlot, getUid } from '../state/logic.js';
 import {
   deleteRollup,
   deleteRollupsByIds,
@@ -20,7 +21,7 @@ function renderCheckbox(key, kind, checked) {
   `;
 }
 
-function renderChildDigest(child) {
+function renderChildDigest(child, extracting) {
   return `
     <div class="fg-child-item" data-digest-uid="${escapeHtml(child.uid)}">
       <div class="fg-card-row">
@@ -29,6 +30,7 @@ function renderChildDigest(child) {
           ${child.time ? `<span class="fg-meta">${escapeHtml(child.time)}</span>` : ''}
         </div>
         <div class="fg-row-actions">
+          <button type="button" class="fg-icon-btn" data-action="regen-digest" aria-label="重新生成" title="重新生成"${extracting ? ' disabled' : ''}>${ICONS.reset}</button>
           <button type="button" class="fg-icon-btn" data-action="edit-digest" aria-label="编辑">${ICONS.edit}</button>
           <button type="button" class="fg-icon-btn" data-action="del-digest" aria-label="删除">${ICONS.trash}</button>
         </div>
@@ -38,7 +40,7 @@ function renderChildDigest(child) {
   `;
 }
 
-function renderRollupCard(item, selectedKeys) {
+function renderRollupCard(item, selectedKeys, extracting) {
   const key = `r:${item.id}`;
   const checked = selectedKeys.has(key);
   const isOpen = !item.collapsed || item.forceOpen;
@@ -71,7 +73,7 @@ function renderRollupCard(item, selectedKeys) {
       <div class="fg-collapse-grid">
         <div class="fg-collapse-inner">
           <div class="fg-child-list">
-            ${item.children.map(renderChildDigest).join('')}
+            ${item.children.map(child => renderChildDigest(child, extracting)).join('')}
           </div>
         </div>
       </div>
@@ -79,7 +81,7 @@ function renderRollupCard(item, selectedKeys) {
   `;
 }
 
-function renderDigestCard(item, selectedKeys) {
+function renderDigestCard(item, selectedKeys, extracting) {
   const key = `d:${item.uid}`;
   const checked = selectedKeys.has(key);
 
@@ -92,6 +94,7 @@ function renderDigestCard(item, selectedKeys) {
           ${item.time ? `<span class="fg-meta">${escapeHtml(item.time)}</span>` : ''}
         </div>
         <div class="fg-row-actions">
+          <button type="button" class="fg-icon-btn" data-action="regen-digest" aria-label="重新生成" title="重新生成"${extracting ? ' disabled' : ''}>${ICONS.reset}</button>
           <button type="button" class="fg-icon-btn" data-action="edit-digest" aria-label="编辑">${ICONS.edit}</button>
           <button type="button" class="fg-icon-btn" data-action="del-digest" aria-label="删除">${ICONS.trash}</button>
         </div>
@@ -111,76 +114,65 @@ export function createMemoryView(api) {
 
   function findMessageByUid(uid) {
     const chat = api.host.getChat();
-    return chat.find(msg => msg?.extra?.[EXT_KEY]?.uid === uid) || null;
+    return chat.find(msg => getUid(msg) === uid) || null;
   }
 
-  function render(container) {
-    const chat = api.host.getChat();
-    const rollups = getRollups(api.host);
-    const items = buildTimelineViewItems(chat, rollups, query);
-    const availableCount = api.summaryRunner.getAvailableCount();
-    const busy = api.summaryRunner.isRunning();
-
-    const activeKeys = new Set();
-    for (const item of items) {
-      activeKeys.add(item.kind === 'rollup' ? `r:${item.id}` : `d:${item.uid}`);
+  function updateToolbarButton(btn, { busy, disabled, label, idleIcon }) {
+    if (!btn) return;
+    btn.disabled = disabled;
+    btn.setAttribute('aria-label', label);
+    btn.title = label;
+    const nextState = busy ? 'busy' : 'idle';
+    if (btn.dataset.iconState !== nextState) {
+      btn.dataset.iconState = nextState;
+      btn.innerHTML = busy ? ICONS.spinner : idleIcon;
     }
-    for (const k of Array.from(selectedKeys)) {
-      if (!activeKeys.has(k)) selectedKeys.delete(k);
-    }
+  }
 
-    const listHtml = items.length
-      ? items.map(item => (item.kind === 'rollup' ? renderRollupCard(item, selectedKeys) : renderDigestCard(item, selectedKeys))).join('')
-      : `
-        <div class="fg-empty">
-          ${ICONS.empty}
-          <span>${query ? '无匹配记录' : '暂无摘要'}</span>
-        </div>
-      `;
-
-    const allSelected = activeKeys.size > 0 && selectedKeys.size === activeKeys.size;
-    const prevFocus = container.querySelector('.fg-search-input');
-    const keepSearchFocus = document.activeElement === prevFocus;
-    const selStart = keepSearchFocus ? prevFocus.selectionStart : null;
-
+  function mountShell(container) {
     container.innerHTML = `
-      <div class="fg-view-stack">
+      <div class="fg-view-stack" data-fg-memory-view>
         <div class="fg-toolbar">
           <div class="fg-search-wrap">
             ${ICONS.search}
             <input type="search" class="fg-search-input" value="${escapeHtml(query)}" placeholder="搜索">
-          </div>
-          <button type="button" class="fg-btn fg-btn-sm" data-action="summarize"${availableCount === 0 || busy ? ' disabled' : ''}>
-            ${busy ? ICONS.spinner : ICONS.sparkle}
-            <span>总结</span>
-          </button>
-        </div>
-
-        ${selectedKeys.size > 0 ? `
-          <div class="fg-batch-bar">
-            <span class="fg-meta">已选 ${selectedKeys.size} 项</span>
-            <div class="fg-row-actions">
-              <button type="button" class="fg-icon-btn" data-action="toggle-all" aria-label="${allSelected ? '取消全选' : '全选'}" title="${allSelected ? '取消全选' : '全选'}">${allSelected ? ICONS.deselectAll : ICONS.selectAll}</button>
-              <button type="button" class="fg-icon-btn" data-action="batch-delete" aria-label="删除" title="删除">${ICONS.trash}</button>
+            <div class="fg-search-actions">
+              <button type="button" class="fg-icon-btn" data-action="backfill"></button>
+              <button type="button" class="fg-icon-btn" data-action="summarize"></button>
             </div>
           </div>
-        ` : ''}
-
-        <div class="fg-list">${listHtml}</div>
+        </div>
+        <div class="fg-view-stack" data-fg-memory-content></div>
       </div>
     `;
 
     const searchInput = container.querySelector('.fg-search-input');
-    if (keepSearchFocus && searchInput) {
-      searchInput.focus();
-      if (selStart !== null) {
-        searchInput.setSelectionRange(selStart, selStart);
-      }
-    }
-
-    searchInput?.addEventListener('input', () => {
+    let composing = false;
+    searchInput?.addEventListener('compositionstart', () => {
+      composing = true;
+    });
+    searchInput?.addEventListener('compositionend', () => {
+      composing = false;
       query = searchInput.value;
-      render(container);
+      updateContent(container);
+    });
+    searchInput?.addEventListener('input', () => {
+      if (composing) return;
+      query = searchInput.value;
+      updateContent(container);
+    });
+
+    container.querySelector('[data-action="backfill"]')?.addEventListener('click', async () => {
+      const count = api.extractRunner.getMissingCount();
+      if (count <= 0 || api.extractRunner.isRunning()) return;
+      const confirmed = await openConfirmDialog({
+        title: '补全缺失摘要',
+        message: `当前缺失 ${count} 条摘要，应用后将逐层补全。`,
+        confirmText: '应用',
+      });
+      if (!confirmed) return;
+      const added = api.extractRunner.backfillMissing();
+      if (added > 0) render(container);
     });
 
     container.querySelector('[data-action="summarize"]')?.addEventListener('click', async () => {
@@ -201,17 +193,60 @@ export function createMemoryView(api) {
         trigger: 'manual',
       });
     });
+  }
 
-    container.querySelector('[data-action="toggle-all"]')?.addEventListener('click', () => {
+  function updateContent(container) {
+    const contentEl = container.querySelector('[data-fg-memory-content]');
+    if (!contentEl) return;
+
+    const chat = api.host.getChat();
+    const rollups = getRollups(api.host);
+    const items = buildTimelineViewItems(chat, rollups, query);
+    const extracting = api.extractRunner.isRunning();
+
+    const activeKeys = new Set();
+    for (const item of items) {
+      activeKeys.add(item.kind === 'rollup' ? `r:${item.id}` : `d:${item.uid}`);
+    }
+    for (const k of Array.from(selectedKeys)) {
+      if (!activeKeys.has(k)) selectedKeys.delete(k);
+    }
+
+    const listHtml = items.length
+      ? items.map(item => (item.kind === 'rollup' ? renderRollupCard(item, selectedKeys, extracting) : renderDigestCard(item, selectedKeys, extracting))).join('')
+      : `
+        <div class="fg-empty">
+          ${ICONS.empty}
+          <span>${query ? '无匹配记录' : '暂无摘要'}</span>
+        </div>
+      `;
+
+    const allSelected = activeKeys.size > 0 && selectedKeys.size === activeKeys.size;
+
+    contentEl.innerHTML = `
+      ${selectedKeys.size > 0 ? `
+        <div class="fg-batch-bar">
+          <span class="fg-meta">已选 ${selectedKeys.size} 项</span>
+          <div class="fg-row-actions">
+            <button type="button" class="fg-icon-btn" data-action="toggle-all" aria-label="${allSelected ? '取消全选' : '全选'}" title="${allSelected ? '取消全选' : '全选'}">${allSelected ? ICONS.deselectAll : ICONS.selectAll}</button>
+            <button type="button" class="fg-icon-btn" data-action="batch-delete" aria-label="删除" title="删除">${ICONS.trash}</button>
+          </div>
+        </div>
+      ` : ''}
+
+      <div class="fg-list">${listHtml}</div>
+    `;
+
+    contentEl.querySelector('[data-action="toggle-all"]')?.addEventListener('click', () => {
       if (selectedKeys.size === activeKeys.size) {
         selectedKeys.clear();
       } else {
         activeKeys.forEach(k => selectedKeys.add(k));
       }
-      render(container);
+      updateContent(container);
     });
 
-    container.querySelector('[data-action="batch-delete"]')?.addEventListener('click', async () => {
+    contentEl.querySelector('[data-action="batch-delete"]')?.addEventListener('click', async () => {
       const confirmed = await openConfirmDialog({
         title: '批量删除',
         message: `确认删除选中的 ${selectedKeys.size} 项？`,
@@ -240,7 +275,7 @@ export function createMemoryView(api) {
       await api.reconcile({ syncVisibility: true, refreshUI: true });
     });
 
-    container.querySelectorAll('[data-select-key]').forEach(input => {
+    contentEl.querySelectorAll('[data-select-key]').forEach(input => {
       input.addEventListener('change', () => {
         const key = input.getAttribute('data-select-key');
         if (input.checked) {
@@ -248,11 +283,11 @@ export function createMemoryView(api) {
         } else {
           selectedKeys.delete(key);
         }
-        render(container);
+        updateContent(container);
       });
     });
 
-    container.querySelectorAll('[data-rollup-id]').forEach(card => {
+    contentEl.querySelectorAll('[data-rollup-id]').forEach(card => {
       const id = card.getAttribute('data-rollup-id');
       const rollup = rollups.find(r => r.id === id);
       if (!rollup) return;
@@ -289,10 +324,16 @@ export function createMemoryView(api) {
       });
     });
 
-    container.querySelectorAll('[data-digest-uid]').forEach(el => {
+    contentEl.querySelectorAll('[data-digest-uid]').forEach(el => {
       const uid = el.getAttribute('data-digest-uid');
       const msg = findMessageByUid(uid);
       if (!msg) return;
+
+      el.querySelector('[data-action="regen-digest"]')?.addEventListener('click', () => {
+        if (api.extractRunner.regenerate(uid)) {
+          render(container);
+        }
+      });
 
       el.querySelector('[data-action="edit-digest"]')?.addEventListener('click', async () => {
         const slot = getActiveSlot(msg, EXT_KEY);
@@ -317,6 +358,37 @@ export function createMemoryView(api) {
         await api.saveChatAndReconcile({ syncVisibility: false, refreshUI: true });
       });
     });
+  }
+
+  function render(container) {
+    if (!container.querySelector('[data-fg-memory-view]')) {
+      mountShell(container);
+    }
+
+    const searchInput = container.querySelector('.fg-search-input');
+    if (searchInput && document.activeElement !== searchInput && searchInput.value !== query) {
+      searchInput.value = query;
+    }
+
+    const availableCount = api.summaryRunner.getAvailableCount();
+    const busy = api.summaryRunner.isRunning();
+    const missingCount = api.extractRunner.getMissingCount();
+    const extracting = api.extractRunner.isRunning();
+
+    updateToolbarButton(container.querySelector('[data-action="backfill"]'), {
+      busy: extracting,
+      disabled: missingCount === 0 || extracting,
+      label: `补全缺失摘要（${missingCount}）`,
+      idleIcon: ICONS.memory,
+    });
+    updateToolbarButton(container.querySelector('[data-action="summarize"]'), {
+      busy,
+      disabled: availableCount === 0 || busy,
+      label: '总结',
+      idleIcon: ICONS.sparkle,
+    });
+
+    updateContent(container);
   }
 
   return { render, resetSelection };

@@ -79,6 +79,36 @@
   flex: 0 0 auto;
 }
 
+.fg-setting-row.is-disabled {
+  opacity: 0.45;
+}
+
+.fg-setting-row.is-disabled .fg-select,
+.fg-setting-row.is-disabled .fg-input {
+  cursor: not-allowed;
+}
+
+.fg-model-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.fg-dialog-backdrop .fg-model-row .fg-select {
+  width: 100%;
+  height: auto;
+  padding: 8px 36px 8px 11px !important;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.fg-model-row .fg-icon-btn {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+}
+
 .fg-overlay .fg-input-num,
 .fg-dialog-backdrop .fg-input-num {
   width: 88px;
@@ -161,6 +191,39 @@
   flex-direction: column;
 }
 
+.fg-prompt-swap {
+  display: grid;
+  border-bottom: 1px solid var(--fg-line-soft);
+}
+
+.fg-prompt-slot {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    grid-template-rows 0.34s var(--fg-expo),
+    opacity 0.26s var(--fg-ease),
+    transform 0.34s var(--fg-expo);
+}
+
+.fg-prompt-slot-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.fg-prompt-slot .fg-prompt-item {
+  border-bottom: 0;
+}
+
+.fg-prompt-swap:not(.is-secondary) .fg-prompt-slot.is-secondary,
+.fg-prompt-swap.is-secondary .fg-prompt-slot.is-protocol {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transform: translateY(-4px);
+  pointer-events: none;
+}
+
 .fg-prompt-item {
   display: flex;
   flex-direction: column;
@@ -171,12 +234,6 @@
 
 .fg-prompt-item:last-child {
   border-bottom: 0;
-}
-
-.fg-tag-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
 }
 
 .fg-prompt-area {
@@ -294,10 +351,6 @@
   justify-content: flex-end;
   gap: 8px;
   padding: 10px 16px 14px;
-}
-
-.fg-dialog-lead {
-  margin-right: auto;
 }
 
 .fg-field {

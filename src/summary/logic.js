@@ -1,12 +1,8 @@
 import { EXT_KEY, SUMMARY_MODES, TAG_NAME } from '../core/constants.js';
 import { stripRecordBlocks } from '../parser/logic.js';
-import { getActiveSlot } from '../state/logic.js';
+import { getActiveSlot, getUid } from '../state/logic.js';
 
-function getUid(msg) {
-  return msg?.extra?.[EXT_KEY]?.uid || '';
-}
-
-export function getRollupCoverageMap(rollups) {
+function getRollupCoverageMap(rollups) {
   const map = new Map();
   if (!Array.isArray(rollups)) return map;
   for (const rollup of rollups) {

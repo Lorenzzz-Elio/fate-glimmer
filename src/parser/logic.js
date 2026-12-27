@@ -37,6 +37,13 @@ export function stripRecordBlocks(text, tagName = TAG_NAME) {
     .trim();
 }
 
+export function upsertRecordBlock(text, rawRecord, tagName = TAG_NAME) {
+  const cleanRecord = String(rawRecord || '').trim();
+  const base = stripRecordBlocks(typeof text === 'string' ? text : '', tagName).trimEnd();
+  if (!cleanRecord) return base;
+  return base ? `${base}\n\n${cleanRecord}` : cleanRecord;
+}
+
 function splitClueParts(raw) {
   const parts = String(raw || '')
     .split(/[|｜]/)

@@ -2,7 +2,7 @@ import { PROMPT_KEYS, SUMMARY_MODES } from '../core/constants.js';
 import { getEffectivePrompt } from '../core/prompts-registry.js';
 import { formatRelativeStoryTime } from '../core/relative-time.js';
 
-export function fillTemplate(template, vars = {}) {
+function fillTemplate(template, vars = {}) {
   return String(template || '').replace(/\{\{(\w+)\}\}/g, (_, key) => {
     return vars[key] !== undefined && vars[key] !== null ? String(vars[key]) : '';
   });
@@ -36,8 +36,16 @@ function formatMemorySegments(segments, referenceTime = '') {
 }
 
 export function buildProtocolPrompt(settings) {
-  if (!settings?.enabled || !settings?.inject?.memory) return '';
+  if (!settings?.enabled || settings?.secondaryApi?.useForDigest) return '';
   return getEffectivePrompt(settings, PROMPT_KEYS.EXTRACT_PROTOCOL).trim();
+}
+
+export function buildStandaloneExtractPrompt(settings, { time, clues, exchangeText }) {
+  return fillTemplate(getEffectivePrompt(settings, PROMPT_KEYS.EXTRACT_STANDALONE), {
+    time: time ? time : '未知',
+    clues: formatClues(clues || []),
+    exchange: exchangeText || '',
+  }).trim();
 }
 
 export function insertProtocolIntoPresetChat(chat, protocolText, depth = 0) {
@@ -48,7 +56,7 @@ export function insertProtocolIntoPresetChat(chat, protocolText, depth = 0) {
   return true;
 }
 
-export function buildStatePrompt(settings, state) {
+function buildStatePrompt(settings, state) {
   if (!settings?.enabled || !settings?.inject?.state) return '';
   const hasTime = Boolean(state?.time);
   const hasClues = Array.isArray(state?.clues) && state.clues.length > 0;
@@ -60,7 +68,7 @@ export function buildStatePrompt(settings, state) {
 }
 
 export function buildMemoryPrompt(settings, segments, referenceTime = '') {
-  if (!settings?.enabled || !settings?.inject?.memory) return '';
+  if (!settings?.enabled) return '';
   const body = formatMemorySegments(segments, referenceTime);
   if (!body) return '';
   return fillTemplate(getEffectivePrompt(settings, PROMPT_KEYS.MEMORY_TEMPLATE), {

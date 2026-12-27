@@ -1,6 +1,7 @@
 import { STORY_TIME_FORMAT } from '../core/time.js';
 import { ICONS, escapeHtml } from './icons.js';
 import { syncThemeTokens } from './theme.js';
+import { bindVisualViewport, focusOnDesktop } from './viewport.js';
 
 function once(resolve) {
   let settled = false;
@@ -29,6 +30,7 @@ function createOverlay(title, bodyHtml, footerHtml, onCancel, headExtraHtml = ''
     </div>
   `;
   document.body.appendChild(backdrop);
+  const unbindViewport = bindVisualViewport(backdrop);
   requestAnimationFrame(() => backdrop.classList.add('is-open'));
 
   let closed = false;
@@ -38,6 +40,7 @@ function createOverlay(title, bodyHtml, footerHtml, onCancel, headExtraHtml = ''
     document.removeEventListener('keydown', onKeyDown);
     backdrop.classList.remove('is-open');
     setTimeout(() => {
+      unbindViewport();
       backdrop.remove();
       callback?.();
     }, 180);
@@ -87,8 +90,7 @@ export function openSummarizeDialog({ availableCount, defaultCount }) {
     );
 
     const countInput = backdrop.querySelector('[data-fg-count]');
-    countInput?.focus();
-    countInput?.select();
+    focusOnDesktop(countInput, { select: true });
 
     const submit = () => {
       const raw = Number(countInput?.value);
@@ -128,7 +130,7 @@ export function openTextEditDialog({ title, label, value, rows = 6, placeholder 
     );
 
     const textarea = backdrop.querySelector('[data-fg-text]');
-    textarea?.focus();
+    focusOnDesktop(textarea);
 
     backdrop.querySelector('[data-fg-confirm]')?.addEventListener('click', () => {
       const next = textarea ? textarea.value : '';
@@ -161,7 +163,7 @@ export function openDigestEditDialog({ title = '编辑摘要', time = '', mem = 
 
     const timeEl = backdrop.querySelector('[data-fg-time]');
     const memEl = backdrop.querySelector('[data-fg-mem]');
-    memEl?.focus();
+    focusOnDesktop(memEl);
 
     backdrop.querySelector('[data-fg-confirm]')?.addEventListener('click', () => {
       close(() => finish({
@@ -201,7 +203,7 @@ export function openClueDialog({ title = '伏笔', initial = null }) {
     const nameEl = backdrop.querySelector('[data-fg-name]');
     const detailEl = backdrop.querySelector('[data-fg-detail]');
     const dirEl = backdrop.querySelector('[data-fg-direction]');
-    nameEl?.focus();
+    focusOnDesktop(nameEl);
 
     backdrop.querySelector('[data-fg-confirm]')?.addEventListener('click', () => {
       const name = (nameEl?.value || '').trim();
@@ -232,6 +234,100 @@ export function openConfirmDialog({ title, message, confirmText = '删除' }) {
     );
 
     backdrop.querySelector('[data-fg-confirm]')?.addEventListener('click', () => close(() => finish(true)));
+  });
+}
+
+export function openSecondaryApiDialog({ baseUrl = '', apiKey = '', model = '', onFetchModels }) {
+  return new Promise(resolve => {
+    const finish = once(resolve);
+    const initialModel = String(model || '').trim();
+
+    const { backdrop, close } = createOverlay(
+      '副 API 配置',
+      `
+        <label class="fg-field">
+          <span class="fg-field-label">地址</span>
+          <input type="url" class="fg-input" data-fg-url value="${escapeHtml(baseUrl)}" placeholder="https://api.openai.com/v1" autocomplete="off">
+        </label>
+        <label class="fg-field">
+          <span class="fg-field-label">密钥</span>
+          <input type="password" class="fg-input" data-fg-key value="${escapeHtml(apiKey)}" placeholder="sk-..." autocomplete="off">
+        </label>
+        <label class="fg-field">
+          <span class="fg-field-label">模型</span>
+          <div class="fg-model-row">
+            <select class="fg-select" data-fg-model></select>
+            <button type="button" class="fg-icon-btn" data-fg-fetch aria-label="拉取模型" title="拉取模型">${ICONS.reset}</button>
+          </div>
+        </label>
+      `,
+      `
+        <button type="button" class="fg-btn" data-fg-confirm>保存</button>
+      `,
+      () => finish(null),
+    );
+
+    const urlEl = backdrop.querySelector('[data-fg-url]');
+    const keyEl = backdrop.querySelector('[data-fg-key]');
+    const modelEl = backdrop.querySelector('[data-fg-model]');
+    const fetchBtn = backdrop.querySelector('[data-fg-fetch]');
+
+    function renderModelOptions(models, selected) {
+      if (!modelEl) return;
+      const list = [];
+      const seen = new Set();
+      if (selected && !seen.has(selected)) {
+        seen.add(selected);
+        list.push(selected);
+      }
+      for (const id of models) {
+        if (!id || seen.has(id)) continue;
+        seen.add(id);
+        list.push(id);
+      }
+      if (list.length === 0) {
+        modelEl.innerHTML = '<option value="">请拉取模型</option>';
+        modelEl.value = '';
+        return;
+      }
+      modelEl.innerHTML = list
+        .map(id => `<option value="${escapeHtml(id)}">${escapeHtml(id)}</option>`)
+        .join('');
+      modelEl.value = selected || list[0];
+    }
+
+    renderModelOptions([], initialModel);
+    focusOnDesktop(urlEl);
+
+    fetchBtn?.addEventListener('click', async () => {
+      if (typeof onFetchModels !== 'function') return;
+      fetchBtn.disabled = true;
+      fetchBtn.innerHTML = ICONS.spinner;
+      try {
+        const models = await onFetchModels({
+          baseUrl: String(urlEl?.value || '').trim(),
+          apiKey: String(keyEl?.value || '').trim(),
+        });
+        if (!fetchBtn.isConnected) return;
+        const current = String(modelEl?.value || '').trim();
+        renderModelOptions(models, current && models.includes(current) ? current : (models[0] || current));
+      } catch {
+        // Keep current selection unchanged when fetching fails.
+      } finally {
+        if (fetchBtn.isConnected) {
+          fetchBtn.disabled = false;
+          fetchBtn.innerHTML = ICONS.reset;
+        }
+      }
+    });
+
+    backdrop.querySelector('[data-fg-confirm]')?.addEventListener('click', () => {
+      close(() => finish({
+        baseUrl: String(urlEl?.value || '').trim(),
+        apiKey: String(keyEl?.value || '').trim(),
+        model: String(modelEl?.value || '').trim(),
+      }));
+    });
   });
 }
 

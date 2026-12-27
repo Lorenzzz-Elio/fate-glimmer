@@ -81,16 +81,21 @@
     box-shadow 0.2s var(--fg-ease);
 }
 
-.fg-icon-btn:hover {
+.fg-icon-btn:hover:not(:disabled) {
   background: color-mix(in srgb, var(--fg-brass) 8%, var(--fg-glass-card-hover));
   border-color: var(--fg-brass-line);
   color: var(--fg-text);
 }
 
-.fg-icon-btn:active {
+.fg-icon-btn:active:not(:disabled) {
   background: var(--fg-glass-active);
   border-color: var(--fg-brass-line-strong);
   box-shadow: inset 0 1px 3px color-mix(in srgb, var(--fg-shadow) 24%, transparent);
+}
+
+.fg-icon-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
 }
 
 /* Higher specificity beats SillyTavern's global input[type='checkbox'] rule. */

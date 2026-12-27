@@ -100,6 +100,10 @@ export function createHostAdapter() {
       ctx().setExtensionPrompt?.(key, '', -1, 0, false, 0);
     },
 
+    getRequestHeaders() {
+      return getRequestHeaders();
+    },
+
     async generateRaw(params) {
       return ctx().generateRaw(params);
     },

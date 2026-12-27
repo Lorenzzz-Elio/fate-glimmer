@@ -21,6 +21,7 @@ export function normalizeSettings(raw) {
   const injectSrc = src.inject && typeof src.inject === 'object' ? src.inject : {};
   const visSrc = src.visibility && typeof src.visibility === 'object' ? src.visibility : {};
   const sumSrc = src.summary && typeof src.summary === 'object' ? src.summary : {};
+  const apiSrc = src.secondaryApi && typeof src.secondaryApi === 'object' ? src.secondaryApi : {};
   const promptsSrc = src.prompts && typeof src.prompts === 'object' ? src.prompts : {};
 
   const validTargets = Object.values(PROTOCOL_TARGETS);
@@ -34,7 +35,6 @@ export function normalizeSettings(raw) {
     enabled: typeof src.enabled === 'boolean' ? src.enabled : DEFAULT_SETTINGS.enabled,
     inject: {
       state: typeof injectSrc.state === 'boolean' ? injectSrc.state : DEFAULT_SETTINGS.inject.state,
-      memory: typeof injectSrc.memory === 'boolean' ? injectSrc.memory : DEFAULT_SETTINGS.inject.memory,
       protocolTarget: validTargets.includes(injectSrc.protocolTarget)
         ? injectSrc.protocolTarget
         : DEFAULT_SETTINGS.inject.protocolTarget,
@@ -55,6 +55,17 @@ export function normalizeSettings(raw) {
       sourceMode: normalizeMode(sumSrc.sourceMode, DEFAULT_SETTINGS.summary.sourceMode),
       defaultManualBatch: clampInt(sumSrc.defaultManualBatch, 1, 500, DEFAULT_SETTINGS.summary.defaultManualBatch),
       maxTokens: clampInt(sumSrc.maxTokens, 100, 16000, DEFAULT_SETTINGS.summary.maxTokens),
+    },
+    secondaryApi: {
+      baseUrl: typeof apiSrc.baseUrl === 'string' ? apiSrc.baseUrl.trim() : DEFAULT_SETTINGS.secondaryApi.baseUrl,
+      apiKey: typeof apiSrc.apiKey === 'string' ? apiSrc.apiKey.trim() : DEFAULT_SETTINGS.secondaryApi.apiKey,
+      model: typeof apiSrc.model === 'string' ? apiSrc.model.trim() : DEFAULT_SETTINGS.secondaryApi.model,
+      useForDigest: typeof apiSrc.useForDigest === 'boolean'
+        ? apiSrc.useForDigest
+        : DEFAULT_SETTINGS.secondaryApi.useForDigest,
+      useForRollup: typeof apiSrc.useForRollup === 'boolean'
+        ? apiSrc.useForRollup
+        : DEFAULT_SETTINGS.secondaryApi.useForRollup,
     },
     prompts,
   };

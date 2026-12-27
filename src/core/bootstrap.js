@@ -8,6 +8,7 @@ import {
   TAG_NAME,
   TOP_IN_CHAT_DEPTH,
 } from './constants.js';
+import { createLlmService } from './llm-service.js';
 import { createTokenService } from './token-service.js';
 import {
   buildContextPrompt,
@@ -24,7 +25,8 @@ import {
   syncAllMessageRecords,
   syncMessageRecord,
 } from '../state/data.js';
-import { foldState } from '../state/logic.js';
+import { createExtractRunner } from '../state/extract-runner.js';
+import { foldState, getUid } from '../state/logic.js';
 import { getRollups, syncRollupRanges } from '../summary/data.js';
 import { buildMemorySegments } from '../summary/logic.js';
 import { createSummaryRunner } from '../summary/runner.js';
@@ -33,6 +35,7 @@ import { createShell } from '../ui/shell.js';
 
 export function bootstrap({ host }) {
   const tokenService = createTokenService(text => host.countTokens(text));
+  const llmService = createLlmService({ host });
 
   let settings = loadSettings(host);
   let statusState = { type: 'idle', text: '' };
@@ -143,9 +146,11 @@ export function bootstrap({ host }) {
     return {
       syncAll: Boolean(a.syncAll || b.syncAll),
       messageId: b.syncAll || a.syncAll ? null : (b.messageId ?? a.messageId ?? null),
+      extractMessageId: b.extractMessageId ?? a.extractMessageId ?? null,
       syncVisibility: Boolean(a.syncVisibility || b.syncVisibility),
       rerenderBubbles: Boolean(a.rerenderBubbles || b.rerenderBubbles),
       checkAuto: Boolean(a.checkAuto || b.checkAuto),
+      checkExtract: Boolean(a.checkExtract || b.checkExtract),
       persistChat: Boolean(a.persistChat || b.persistChat),
       refreshUI: Boolean(a.refreshUI || b.refreshUI),
     };
@@ -191,8 +196,26 @@ export function bootstrap({ host }) {
         continue;
       }
 
+      let enqueuedExtract = false;
+      if (
+        opts.checkExtract &&
+        excludeTail === 0 &&
+        settings.enabled &&
+        settings.secondaryApi?.useForDigest &&
+        Number.isInteger(opts.extractMessageId)
+      ) {
+        const targetMsg = chat[opts.extractMessageId];
+        const targetUid = targetMsg && !targetMsg.is_user ? getUid(targetMsg) : '';
+        if (targetUid) {
+          enqueuedExtract = extractRunner.enqueue(targetUid, { force: false });
+        }
+      }
+
       if (opts.checkAuto) {
-        void summaryRunner.maybeAutoRun();
+        const waitingForExtract = settings.secondaryApi?.useForDigest && (enqueuedExtract || extractRunner.isRunning());
+        if (!waitingForExtract) {
+          void summaryRunner.maybeAutoRun();
+        }
       }
       opts = null;
     }
@@ -202,9 +225,11 @@ export function bootstrap({ host }) {
     const opts = {
       syncAll: false,
       messageId: null,
+      extractMessageId: null,
       syncVisibility: true,
       rerenderBubbles: false,
       checkAuto: false,
+      checkExtract: false,
       persistChat: false,
       refreshUI: true,
       ...options,
@@ -240,20 +265,39 @@ export function bootstrap({ host }) {
     }, delay);
   }
 
+  const reconcileAfterRunner = () => reconcile({
+    syncAll: false,
+    syncVisibility: true,
+    checkAuto: false,
+    refreshUI: true,
+  });
+
   const summaryRunner = createSummaryRunner({
     host,
+    llmService,
     getSettings: () => settings,
     onStatus: setStatus,
-    onAfterChange: () => reconcile({
-      syncAll: false,
-      syncVisibility: true,
-      checkAuto: false,
-      refreshUI: true,
-    }),
+    onStateChange: () => shell?.refreshMemory(),
+    onAfterChange: reconcileAfterRunner,
+  });
+
+  const extractRunner = createExtractRunner({
+    host,
+    llmService,
+    getSettings: () => settings,
+    onStatus: setStatus,
+    onAfterFloor: reconcileAfterRunner,
+    onQueueDrained: ({ wroteAny }) => {
+      shell?.refresh();
+      if (wroteAny && settings.secondaryApi?.useForDigest) {
+        void summaryRunner.maybeAutoRun();
+      }
+    },
   });
 
   const api = {
     host,
+    llmService,
     getSettings: () => settings,
     updateSettings(updater) {
       settings = updateSettings(host, updater);
@@ -264,11 +308,10 @@ export function bootstrap({ host }) {
       return settings;
     },
     getState: getCurrentState,
-    getRollups: () => getRollups(host),
     getTokenStats: () => tokenStats,
     getStatus: () => statusState,
-    setStatus,
     summaryRunner,
+    extractRunner,
     reconcile,
     refreshTokensOnly: refreshPromptsAndTokens,
     saveChatAndReconcile: async (options = {}) => {
@@ -284,6 +327,7 @@ export function bootstrap({ host }) {
 
   host.on(ev.CHAT_CHANGED, () => {
     excludeTail = 0;
+    extractRunner.cancelAll();
     shell?.resetSelection();
     scheduleReconcile({
       syncAll: true,
@@ -293,7 +337,7 @@ export function bootstrap({ host }) {
   });
 
   host.on(ev.CHAT_COMPLETION_PROMPT_READY, eventData => {
-    if (summaryRunner.isRunning()) return;
+    if (llmService.isMainCallActive()) return;
     settings = loadSettings(host);
     if (settings.inject.protocolTarget !== PROTOCOL_TARGETS.PRESET) return;
     const protocolText = buildProtocolPrompt(settings);
@@ -333,7 +377,9 @@ export function bootstrap({ host }) {
     scheduleReconcile({
       syncAll: !Number.isInteger(id),
       messageId: Number.isInteger(id) ? id : null,
+      extractMessageId: Number.isInteger(id) ? id : null,
       syncVisibility: true,
+      checkExtract: true,
       checkAuto: true,
       persistChat: true,
       refreshUI: true,
@@ -353,7 +399,9 @@ export function bootstrap({ host }) {
     scheduleReconcile({
       syncAll: !Number.isInteger(id),
       messageId: Number.isInteger(id) ? id : null,
+      extractMessageId: Number.isInteger(id) ? id : null,
       syncVisibility: true,
+      checkExtract: true,
       persistChat: true,
       refreshUI: true,
     }, 30);
@@ -383,6 +431,7 @@ export function bootstrap({ host }) {
 
   host.on(ev.MESSAGE_DELETED, () => {
     excludeTail = 0;
+    extractRunner.cancelAll();
     clearScheduleTimer();
     // Always reconcile synchronously so regenerate builds coreChat against restored visibility and state.
     return reconcile({

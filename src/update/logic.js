@@ -5,7 +5,7 @@ export function normalizeVersion(version) {
   return version.trim().replace(/^[vV]/, '').trim();
 }
 
-export function parseVersionParts(version) {
+function parseVersionParts(version) {
   const normalized = normalizeVersion(version);
   const match = normalized.match(/^(\d+)(?:\.(\d+))?(?:\.(\d+))?/);
   if (!match) return null;

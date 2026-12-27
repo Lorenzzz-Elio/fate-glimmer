@@ -1,9 +1,9 @@
 import { EXT_KEY, SCHEMA_VERSION, TAG_NAME } from '../core/constants.js';
 import { normalizeStoryTime } from '../core/time.js';
+import { parseRecord, upsertRecordBlock } from '../parser/logic.js';
 import {
   buildSlotFromMessage,
   computeTextFingerprint,
-  getActiveSlot,
   getSwipeId,
   normalizeSlot,
 } from './logic.js';
@@ -15,7 +15,7 @@ export function createUid(prefix = 'm') {
   return `${prefix}_${Date.now().toString(36)}_${uidSeq.toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
 }
 
-export function ensureMessageContainer(message) {
+function ensureMessageContainer(message) {
   if (!message || typeof message !== 'object') return null;
   if (!message.extra || typeof message.extra !== 'object') {
     message.extra = {};
@@ -38,7 +38,7 @@ export function ensureMessageContainer(message) {
   return container;
 }
 
-export function ensureAllMessageUids(chat) {
+function ensureAllMessageUids(chat) {
   if (!Array.isArray(chat)) return false;
   let dirty = false;
   const seen = new Set();
@@ -46,7 +46,6 @@ export function ensureAllMessageUids(chat) {
     if (!msg || typeof msg !== 'object') continue;
     const hadUid = Boolean(msg.extra?.[EXT_KEY]?.uid);
     const container = ensureMessageContainer(msg);
-    if (!container) continue;
     if (!hadUid) dirty = true;
     // Guard against duplicated chat messages sharing an identical uid.
     if (seen.has(container.uid)) {
@@ -59,9 +58,8 @@ export function ensureAllMessageUids(chat) {
 }
 
 export function syncMessageRecord(message, tagName = TAG_NAME, formatText = null) {
-  if (!message || message.is_user) return false;
+  if (!message || typeof message !== 'object' || message.is_user) return false;
   const container = ensureMessageContainer(message);
-  if (!container) return false;
   const swipeKey = getSwipeId(message);
   const existing = normalizeSlot(container.swipes[swipeKey]);
   const parsedText = typeof formatText === 'function' ? formatText(message) : undefined;
@@ -101,9 +99,8 @@ export function syncAllMessageRecords(chat, tagName = TAG_NAME, formatText = nul
 }
 
 export function setMessageDigest(message, newMem, newTime = undefined) {
-  if (!message || message.is_user) return false;
+  if (!message || typeof message !== 'object' || message.is_user) return false;
   const container = ensureMessageContainer(message);
-  if (!container) return false;
   const swipeKey = getSwipeId(message);
   const existing = normalizeSlot(container.swipes[swipeKey]);
   const sourceHash = computeTextFingerprint(message.mes || '');
@@ -122,6 +119,32 @@ export function setMessageDigest(message, newMem, newTime = undefined) {
     updatedAt: Date.now(),
   };
   container.swipes[swipeKey] = next;
+  return true;
+}
+
+export function applyGeneratedRecord(message, rawRecord, tagName = TAG_NAME, formatText = null) {
+  if (!message || typeof message !== 'object' || message.is_user) return false;
+  const container = ensureMessageContainer(message);
+  const swipeKey = getSwipeId(message);
+  const swipeIndex = Number(swipeKey);
+  const nextText = upsertRecordBlock(message.mes || '', rawRecord, tagName);
+  message.mes = nextText;
+  if (Array.isArray(message.swipes) && swipeIndex >= 0 && swipeIndex < message.swipes.length) {
+    message.swipes[swipeIndex] = nextText;
+  }
+  const effectiveText = typeof formatText === 'function' ? formatText(message) : nextText;
+  const parsed = parseRecord(effectiveText, tagName);
+  container.swipes[swipeKey] = {
+    time: parsed.time,
+    clues: parsed.clues,
+    mem: parsed.mem,
+    raw: parsed.raw,
+    hasRecord: parsed.hasRecord,
+    memEdited: false,
+    timeEdited: false,
+    sourceHash: computeTextFingerprint(nextText),
+    updatedAt: Date.now(),
+  };
   return true;
 }
 
@@ -202,5 +225,3 @@ export function removeManualClue(host, name) {
   meta.manualState.clueOverrides[trimmedName] = { name: trimmedName, deleted: true };
   host.saveMetadata();
 }
-
-export { getActiveSlot };

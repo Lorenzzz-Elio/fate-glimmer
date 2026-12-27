@@ -3,7 +3,14 @@ import { buildRollupPrompt } from '../parser/protocol.js';
 import { addRollup, getRollups } from './data.js';
 import { buildRollupSourceItems, getSummarizableAiMessages, selectSummaryBatch } from './logic.js';
 
-export function createSummaryRunner({ host, getSettings, onStatus, onAfterChange }) {
+export function createSummaryRunner({
+  host,
+  llmService,
+  getSettings,
+  onStatus,
+  onStateChange,
+  onAfterChange,
+}) {
   let running = false;
 
   function isRunning() {
@@ -50,6 +57,7 @@ export function createSummaryRunner({ host, getSettings, onStatus, onAfterChange
     });
 
     running = true;
+    onStateChange?.();
     const prefix = trigger === 'auto' ? '自动总结中' : '总结中';
     const modeLabel = resolvedMode === SUMMARY_MODES.BODY ? '正文' : '摘要';
     onStatus?.({
@@ -57,11 +65,14 @@ export function createSummaryRunner({ host, getSettings, onStatus, onAfterChange
       text: `${prefix} · 第 ${selection.floorRangeLabel} 层（${selection.targetCount} 条 · ${modeLabel}）`,
     });
 
+    let rollup = null;
+    let runError = null;
     try {
-      const resultText = await host.generateRaw({
-        prompt: [{ role: 'system', content: rollupPrompt }],
-        responseLength: settings.summary.maxTokens,
-        trimNames: false,
+      const resultText = await llmService.complete({
+        messages: [{ role: 'system', content: rollupPrompt }],
+        maxTokens: settings.summary.maxTokens,
+        useSecondary: Boolean(settings?.secondaryApi?.useForRollup),
+        settings,
       });
 
       const cleaned = String(resultText || '').trim();
@@ -69,7 +80,7 @@ export function createSummaryRunner({ host, getSettings, onStatus, onAfterChange
         throw new Error('模型返回为空');
       }
 
-      const rollup = addRollup(host, {
+      rollup = addRollup(host, {
         messageUids: selection.messageUids,
         text: cleaned,
         sourceMode: resolvedMode,
@@ -79,15 +90,20 @@ export function createSummaryRunner({ host, getSettings, onStatus, onAfterChange
         type: 'done',
         text: `已总结第 ${rollup.floorRangeLabel} 层（${selection.targetCount} 条）`,
       });
-      await onAfterChange?.();
-      return { ok: true, rollup };
     } catch (error) {
+      runError = error;
       const message = error instanceof Error ? error.message : String(error);
       onStatus?.({ type: 'error', text: `总结失败：${message}` });
-      return { ok: false, reason: 'error', error };
     } finally {
       running = false;
     }
+
+    if (rollup) {
+      await onAfterChange?.();
+      return { ok: true, rollup };
+    }
+    onStateChange?.();
+    return { ok: false, reason: 'error', error: runError };
   }
 
   async function maybeAutoRun() {

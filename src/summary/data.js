@@ -1,3 +1,4 @@
+import { SUMMARY_MODES } from '../core/constants.js';
 import { createUid, getChatMeta } from '../state/data.js';
 import { computeRangeLabel, pruneStaleRollups } from './logic.js';
 
@@ -27,7 +28,7 @@ export function addRollup(host, { messageUids, text, sourceMode }) {
     floorRangeLabel: computeRangeLabel(chat, messageUids),
     text: String(text || '').trim(),
     collapsed: true,
-    sourceMode: sourceMode || 'digest',
+    sourceMode: sourceMode || SUMMARY_MODES.DIGEST,
     createdAt: Date.now(),
   };
   meta.rollups.push(rollup);

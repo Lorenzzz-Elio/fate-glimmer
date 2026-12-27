@@ -24,6 +24,7 @@ export const SUMMARY_MODES = {
 
 export const PROMPT_KEYS = {
   EXTRACT_PROTOCOL: 'promptExtractProtocol',
+  EXTRACT_STANDALONE: 'promptExtractStandalone',
   ROLLUP: 'promptRollup',
   STATE_TEMPLATE: 'promptStateTemplate',
   MEMORY_TEMPLATE: 'promptMemoryTemplate',
@@ -34,7 +35,6 @@ export const DEFAULT_SETTINGS = {
   enabled: true,
   inject: {
     state: true,
-    memory: true,
     protocolTarget: PROTOCOL_TARGETS.CHAT,
     protocolChatDepth: 0,
     protocolPresetDepth: 4,
@@ -50,8 +50,16 @@ export const DEFAULT_SETTINGS = {
     defaultManualBatch: 40,
     maxTokens: 1200,
   },
+  secondaryApi: {
+    baseUrl: '',
+    apiKey: '',
+    model: '',
+    useForDigest: false,
+    useForRollup: false,
+  },
   prompts: {
     [PROMPT_KEYS.EXTRACT_PROTOCOL]: '',
+    [PROMPT_KEYS.EXTRACT_STANDALONE]: '',
     [PROMPT_KEYS.ROLLUP]: '',
     [PROMPT_KEYS.STATE_TEMPLATE]: '',
     [PROMPT_KEYS.MEMORY_TEMPLATE]: '',

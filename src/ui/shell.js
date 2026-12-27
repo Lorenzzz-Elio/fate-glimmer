@@ -5,6 +5,7 @@ import { createMemoryView } from '../summary/ui.js';
 import { ROMAN_CLOCK_HTML } from './clock.js';
 import { ICONS, escapeHtml } from './icons.js';
 import { syncThemeTokens } from './theme.js';
+import { bindVisualViewport } from './viewport.js';
 
 const TABS = [
   { id: 'state', num: 'I', label: '状态', title: EXT_NAME, sub: 'FATE · GLIMMER', icon: ICONS.state },
@@ -62,6 +63,7 @@ export function createShell(api) {
   let indicatorNumEl = null;
   let menuObserver = null;
   let settleTimer = null;
+  let unbindViewport = null;
 
   const memoryView = createMemoryView(api);
 
@@ -273,25 +275,12 @@ export function createShell(api) {
     updateStatus(api.getStatus());
   }
 
-  function syncViewport() {
-    if (!overlay || !isOpen) return;
-    const vv = window.visualViewport;
-    if (!vv) return;
-    overlay.style.top = `${Math.max(0, Math.round(vv.offsetTop))}px`;
-    overlay.style.left = `${Math.max(0, Math.round(vv.offsetLeft))}px`;
-    overlay.style.width = `${Math.round(vv.width)}px`;
-    overlay.style.height = `${Math.round(vv.height)}px`;
-    overlay.style.right = 'auto';
-    overlay.style.bottom = 'auto';
-  }
-
   function open() {
     ensurePanel();
     syncThemeTokens(overlay);
     isOpen = true;
-    syncViewport();
-    window.visualViewport?.addEventListener('resize', syncViewport);
-    window.visualViewport?.addEventListener('scroll', syncViewport);
+    unbindViewport?.();
+    unbindViewport = bindVisualViewport(overlay);
     renderActiveTab(true);
     updateTokens(api.getTokenStats());
     updateStatus(api.getStatus());
@@ -301,8 +290,8 @@ export function createShell(api) {
   function close() {
     if (!overlay || !isOpen) return;
     isOpen = false;
-    window.visualViewport?.removeEventListener('resize', syncViewport);
-    window.visualViewport?.removeEventListener('scroll', syncViewport);
+    unbindViewport?.();
+    unbindViewport = null;
     overlay.classList.remove('is-open');
   }
 
@@ -358,11 +347,17 @@ export function createShell(api) {
     renderActiveTab(false);
   }
 
+  function refreshMemory() {
+    if (!isOpen || activeTab !== 'memory' || !bodyEl) return;
+    memoryView.render(bodyEl);
+  }
+
   return {
     mount,
     open,
     close,
     refresh,
+    refreshMemory,
     updateTokens,
     updateStatus,
     resetSelection: () => memoryView.resetSelection(),

@@ -1,10 +1,6 @@
-import { EXT_KEY } from '../core/constants.js';
+import { getUid } from '../state/logic.js';
 
-function getUid(msg) {
-  return msg?.extra?.[EXT_KEY]?.uid || '';
-}
-
-export function getRollupUidSet(rollups) {
+function getRollupUidSet(rollups) {
   const set = new Set();
   if (!Array.isArray(rollups)) return set;
   for (const rollup of rollups) {
@@ -16,7 +12,7 @@ export function getRollupUidSet(rollups) {
   return set;
 }
 
-export function computeTargetVisibility(chat, rollups, settings, previousPluginHiddenUids = [], options = {}) {
+function computeTargetVisibility(chat, rollups, settings, previousPluginHiddenUids = [], options = {}) {
   const prevSet = new Set(Array.isArray(previousPluginHiddenUids) ? previousPluginHiddenUids : []);
   const targetHiddenSet = new Set();
   const nextPluginHiddenUids = [];
