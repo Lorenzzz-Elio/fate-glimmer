@@ -11,18 +11,19 @@
   gap: 9px;
 }
 
-.fg-clue-grid {
+.fg-clue-grid,
+.fg-char-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
   gap: 10px;
-  align-items: start;
 }
 
-.fg-clue-grid .fg-empty {
+:is(.fg-clue-grid, .fg-char-grid) .fg-empty {
   grid-column: 1 / -1;
 }
 
 .fg-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -35,6 +36,33 @@
     background 0.24s var(--fg-ease),
     border-color 0.24s var(--fg-ease),
     box-shadow 0.26s var(--fg-ease);
+}
+
+.fg-digest-card,
+.fg-rollup-card,
+.fg-char-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 92px;
+}
+
+:is(.fg-clue-card, .fg-rollup-card, .fg-digest-card, .fg-char-card)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: calc(var(--fg-radius-lg) - 1px);
+  background: url('../assets/paper-grain.webp') repeat 0 0 / 280px 280px;
+  opacity: 0.065;
+  pointer-events: none;
+  z-index: 0;
+}
+
+[data-fg-polarity='light'] :is(.fg-clue-card, .fg-rollup-card, .fg-digest-card, .fg-char-card)::after {
+  filter: invert(1);
+}
+
+:is(.fg-clue-card, .fg-rollup-card, .fg-digest-card, .fg-char-card) > * {
+  position: relative;
+  z-index: 1;
 }
 
 .fg-card:hover {
@@ -105,14 +133,6 @@
   height: 100%;
 }
 
-.fg-clue-card {
-  border-left: 2px solid color-mix(in srgb, var(--fg-brass) 32%, transparent);
-}
-
-.fg-clue-card:hover {
-  border-left-color: var(--fg-brass);
-}
-
 .fg-section-head {
   display: flex;
   align-items: center;
@@ -164,29 +184,87 @@
 }
 
 .fg-search-wrap {
-  position: relative;
   display: flex;
   align-items: center;
+  gap: 4px;
   flex: 1 1 auto;
   min-width: 0;
+  height: 30px;
+  padding: 0 3px 0 2px;
+  border-radius: 999px;
+  border: 1px solid var(--fg-line-soft);
+  background: var(--fg-glass-input);
+  transition: border-color 0.2s var(--fg-ease), background 0.2s var(--fg-ease);
 }
 
-.fg-search-wrap > .fg-icon {
-  position: absolute;
-  top: 50%;
-  left: 10px;
-  transform: translateY(-50%);
-  color: var(--fg-muted);
+.fg-search-wrap:has(.fg-search-input:focus) {
+  border-color: var(--fg-brass-line-strong);
+  background: var(--fg-glass-card-hover);
+}
+
+.fg-search-realm-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  color: var(--fg-brass);
+}
+
+.fg-search-divider {
+  width: 1px;
+  height: 12px;
+  flex: 0 0 auto;
+  background: var(--fg-line-soft);
+  pointer-events: none;
+}
+
+.fg-realm-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  pointer-events: none;
+}
+
+.fg-realm-glyph {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+.fg-realm-glyph .fg-icon {
+  width: 100%;
+  height: 100%;
+}
+
+.fg-realm-glyph.is-leaving {
+  will-change: transform, opacity, filter;
+  animation: fg-realm-leave 0.36s var(--fg-water-ease) forwards;
+}
+
+.fg-realm-glyph.is-entering {
+  will-change: transform, opacity, filter;
+  animation: fg-realm-enter 0.56s var(--fg-water-ease) 0.06s both;
+}
+
+@keyframes fg-realm-leave {
+  0% { opacity: 1; transform: scale(1) rotate(0deg); filter: blur(0px); }
+  100% { opacity: 0; transform: scale(0.68) rotate(-26deg); filter: blur(2px); }
+}
+
+@keyframes fg-realm-enter {
+  0% { opacity: 0; transform: scale(0.68) rotate(26deg); filter: blur(2px); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg); filter: blur(0px); }
 }
 
 .fg-search-actions {
-  position: absolute;
-  top: 50%;
-  right: 3px;
-  transform: translateY(-50%);
   display: inline-flex;
   align-items: center;
   gap: 2px;
+  flex: 0 0 auto;
 }
 
 .fg-search-actions .fg-icon-btn {
@@ -195,31 +273,29 @@
   border-radius: 999px;
 }
 
-.fg-search-input {
+.fg-overlay .fg-search-input {
   appearance: none;
+  flex: 1 1 auto;
+  min-width: 0;
   width: 100%;
-  height: 30px;
-  padding: 0 60px 0 32px;
-  border-radius: 999px;
-  border: 1px solid var(--fg-line-soft);
-  background: var(--fg-glass-input);
-  color: var(--fg-text);
-  font-family: inherit;
+  height: 100%;
+  margin: 0 !important;
+  padding: 0 4px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--fg-text) !important;
+  font-family: inherit !important;
   font-size: 0.82em;
-  line-height: 1;
-  outline: none;
-  transition: border-color 0.2s var(--fg-ease), background 0.2s var(--fg-ease);
+  line-height: normal;
+  outline: none !important;
 }
 
 .fg-search-input::-webkit-search-cancel-button,
 .fg-search-input::-webkit-search-decoration {
   -webkit-appearance: none;
   appearance: none;
-}
-
-.fg-search-input:focus {
-  border-color: var(--fg-brass-line-strong);
-  background: var(--fg-glass-card-hover);
 }
 
 .fg-batch-bar {
@@ -367,11 +443,13 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
+  width: 100%;
   padding: 36px 16px;
   border-radius: var(--fg-radius-lg);
   border: 1px dashed var(--fg-line-soft);
   color: var(--fg-muted);
   font-size: 0.84em;
+  text-align: center;
 }
 
 .fg-empty .fg-icon {
@@ -379,4 +457,32 @@
   height: 24px;
   color: var(--fg-brass);
   opacity: 0.55;
+}
+
+/* Decorative empty-state sigils (compressed & optically equalized) */
+.fg-sigil {
+  display: inline-block;
+  flex: 0 0 auto;
+  background-color: var(--fg-brass);
+  opacity: 0.62;
+  -webkit-mask-image: var(--fg-sigil-mask);
+  mask-image: var(--fg-sigil-mask);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+}
+
+.fg-sigil-avalon {
+  width: 76px;
+  height: 76px;
+  --fg-sigil-mask: url('../assets/avalon-sigil.webp');
+}
+
+.fg-sigil-fate {
+  width: 70px;
+  height: 70px;
+  --fg-sigil-mask: url('../assets/fate-sigil.webp');
 }

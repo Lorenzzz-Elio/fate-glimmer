@@ -1,10 +1,11 @@
 import { EXT_KEY, SCHEMA_VERSION, TAG_NAME } from '../core/constants.js';
-import { normalizeStoryTime } from '../core/time.js';
+import { normalizeBirthday, normalizeStoryTime } from '../core/time.js';
 import { parseRecord, upsertRecordBlock } from '../parser/logic.js';
 import {
   buildSlotFromMessage,
   computeTextFingerprint,
   getSwipeId,
+  getUid,
   normalizeSlot,
 } from './logic.js';
 
@@ -57,6 +58,26 @@ function ensureAllMessageUids(chat) {
   return dirty;
 }
 
+function sameChars(a, b) {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i].name !== b[i].name || a[i].appearance !== b[i].appearance || a[i].birthday !== b[i].birthday) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function sameClues(a, b) {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i].op !== b[i].op || a[i].name !== b[i].name || a[i].detail !== b[i].detail || a[i].direction !== b[i].direction) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export function syncMessageRecord(message, tagName = TAG_NAME, formatText = null) {
   if (!message || typeof message !== 'object' || message.is_user) return false;
   const container = ensureMessageContainer(message);
@@ -74,12 +95,13 @@ export function syncMessageRecord(message, tagName = TAG_NAME, formatText = null
     existing.mem === next.mem &&
     existing.memEdited === next.memEdited &&
     existing.timeEdited === next.timeEdited &&
-    existing.clues.length === next.clues.length;
+    sameChars(existing.chars, next.chars) &&
+    sameClues(existing.clues, next.clues);
 
   if (unchanged) return false;
 
   // Store only meaningful slots (or keep existing edited/previous slots cleared on re-parse).
-  if (next.hasRecord || next.mem || next.time || next.clues.length > 0 || existing) {
+  if (next.hasRecord || next.mem || next.time || next.chars.length > 0 || next.clues.length > 0 || existing) {
     container.swipes[swipeKey] = next;
     return true;
   }
@@ -109,6 +131,7 @@ export function setMessageDigest(message, newMem, newTime = undefined) {
   const timeEdited = newTime !== undefined ? true : Boolean(existing?.timeEdited);
   const next = {
     time: nextTime,
+    chars: existing?.chars || [],
     clues: existing?.clues || [],
     mem: trimmedMem,
     raw: existing?.raw || '',
@@ -136,6 +159,7 @@ export function applyGeneratedRecord(message, rawRecord, tagName = TAG_NAME, for
   const parsed = parseRecord(effectiveText, tagName);
   container.swipes[swipeKey] = {
     time: parsed.time,
+    chars: parsed.chars,
     clues: parsed.clues,
     mem: parsed.mem,
     raw: parsed.raw,
@@ -171,14 +195,17 @@ export function getChatMeta(host) {
   if (!meta[EXT_KEY] || typeof meta[EXT_KEY] !== 'object') {
     meta[EXT_KEY] = {
       version: SCHEMA_VERSION,
-      manualState: { timeOverride: null, clueOverrides: {} },
+      manualState: { timeOverride: null, charOverrides: {}, clueOverrides: {} },
       rollups: [],
       hiddenByPluginUids: [],
     };
   }
   const bucket = meta[EXT_KEY];
   if (!bucket.manualState || typeof bucket.manualState !== 'object') {
-    bucket.manualState = { timeOverride: null, clueOverrides: {} };
+    bucket.manualState = { timeOverride: null, charOverrides: {}, clueOverrides: {} };
+  }
+  if (!bucket.manualState.charOverrides || typeof bucket.manualState.charOverrides !== 'object') {
+    bucket.manualState.charOverrides = {};
   }
   if (!bucket.manualState.clueOverrides || typeof bucket.manualState.clueOverrides !== 'object') {
     bucket.manualState.clueOverrides = {};
@@ -223,5 +250,46 @@ export function removeManualClue(host, name) {
   const trimmedName = String(name || '').trim();
   if (!trimmedName) return;
   meta.manualState.clueOverrides[trimmedName] = { name: trimmedName, deleted: true };
+  host.saveMetadata();
+}
+
+function getLastAiAnchor(chat) {
+  if (!Array.isArray(chat)) return { afterUid: '', afterFloor: -1 };
+  for (let i = chat.length - 1; i >= 0; i--) {
+    const msg = chat[i];
+    if (!msg || msg.is_user) continue;
+    const uid = getUid(msg);
+    if (uid) return { afterUid: uid, afterFloor: i };
+  }
+  return { afterUid: '', afterFloor: -1 };
+}
+
+export function upsertManualCharacter(host, { name, appearance, birthday }, previousName = '') {
+  const meta = getChatMeta(host);
+  if (!meta) return;
+  const trimmedName = String(name || '').trim();
+  if (!trimmedName) return;
+  const prevName = String(previousName || '').trim();
+  const anchor = getLastAiAnchor(host.getChat?.());
+  if (prevName && prevName !== trimmedName) {
+    meta.manualState.charOverrides[prevName] = { name: prevName, deleted: true, ...anchor };
+  }
+  meta.manualState.charOverrides[trimmedName] = {
+    name: trimmedName,
+    appearance: String(appearance || '').trim(),
+    birthday: normalizeBirthday(birthday),
+    deleted: false,
+    ...anchor,
+  };
+  host.saveMetadata();
+}
+
+export function removeManualCharacter(host, name) {
+  const meta = getChatMeta(host);
+  if (!meta) return;
+  const trimmedName = String(name || '').trim();
+  if (!trimmedName) return;
+  const anchor = getLastAiAnchor(host.getChat?.());
+  meta.manualState.charOverrides[trimmedName] = { name: trimmedName, deleted: true, ...anchor };
   host.saveMetadata();
 }

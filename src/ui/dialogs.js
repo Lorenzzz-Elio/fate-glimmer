@@ -1,4 +1,4 @@
-import { STORY_TIME_FORMAT } from '../core/time.js';
+import { BIRTHDAY_FORMAT, STORY_TIME_FORMAT } from '../core/time.js';
 import { ICONS, escapeHtml } from './icons.js';
 import { syncThemeTokens } from './theme.js';
 import { bindVisualViewport, focusOnDesktop } from './viewport.js';
@@ -67,7 +67,14 @@ function createOverlay(title, bodyHtml, footerHtml, onCancel, headExtraHtml = ''
   return { backdrop, close };
 }
 
-export function openSummarizeDialog({ availableCount, defaultCount }) {
+export function openSummarizeDialog({
+  availableCount,
+  defaultCount,
+  title = '执行总结',
+  unit = '条数',
+  confirmText = '开始',
+  confirmIcon = ICONS.sparkle,
+}) {
   return new Promise(resolve => {
     const safeDefault = Math.min(
       Math.max(1, Number(defaultCount) || 1),
@@ -76,15 +83,15 @@ export function openSummarizeDialog({ availableCount, defaultCount }) {
     const finish = once(resolve);
 
     const { backdrop, close } = createOverlay(
-      '执行总结',
+      title,
       `
         <label class="fg-field">
-          <span class="fg-field-label">条数（可选 1–${availableCount}）</span>
+          <span class="fg-field-label">${escapeHtml(unit)}（可选 1–${availableCount}）</span>
           <input type="number" class="fg-input" data-fg-count min="1" max="${Math.max(1, availableCount)}" value="${safeDefault}">
         </label>
       `,
       `
-        <button type="button" class="fg-btn" data-fg-confirm>${ICONS.sparkle}<span>开始</span></button>
+        <button type="button" class="fg-btn" data-fg-confirm>${confirmIcon}<span>${escapeHtml(confirmText)}</span></button>
       `,
       () => finish(null),
     );
@@ -215,6 +222,54 @@ export function openClueDialog({ title = '伏笔', initial = null }) {
         name,
         detail: (detailEl?.value || '').trim(),
         direction: (dirEl?.value || '').trim(),
+      }));
+    });
+  });
+}
+
+export function openCharacterDialog({ title, initial = null } = {}) {
+  const isEdit = Boolean(initial);
+  const dialogTitle = title || (isEdit ? `编辑 · ${initial.name}` : '新增角色');
+  return new Promise(resolve => {
+    const finish = once(resolve);
+
+    const { backdrop, close } = createOverlay(
+      dialogTitle,
+      `
+        <label class="fg-field">
+          <span class="fg-field-label">姓名</span>
+          <input type="text" class="fg-input" data-fg-name value="${escapeHtml(initial?.name || '')}">
+        </label>
+        <label class="fg-field">
+          <span class="fg-field-label">外貌</span>
+          <textarea class="fg-textarea" data-fg-appearance rows="2">${escapeHtml(initial?.appearance || '')}</textarea>
+        </label>
+        <label class="fg-field">
+          <span class="fg-field-label">生日</span>
+          <input type="text" class="fg-input" data-fg-birthday value="${escapeHtml(initial?.birthday || '')}" placeholder="${escapeHtml(BIRTHDAY_FORMAT)} 或 MM-DD，可留空">
+        </label>
+      `,
+      `
+        <button type="button" class="fg-btn" data-fg-confirm>保存</button>
+      `,
+      () => finish(null),
+    );
+
+    const nameEl = backdrop.querySelector('[data-fg-name]');
+    const appearanceEl = backdrop.querySelector('[data-fg-appearance]');
+    const birthdayEl = backdrop.querySelector('[data-fg-birthday]');
+    focusOnDesktop(isEdit ? appearanceEl : nameEl);
+
+    backdrop.querySelector('[data-fg-confirm]')?.addEventListener('click', () => {
+      const name = (nameEl?.value || '').trim();
+      if (!name) {
+        nameEl?.focus();
+        return;
+      }
+      close(() => finish({
+        name,
+        appearance: (appearanceEl?.value || '').trim(),
+        birthday: (birthdayEl?.value || '').trim(),
       }));
     });
   });

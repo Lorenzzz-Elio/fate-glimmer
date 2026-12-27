@@ -42,6 +42,7 @@ export function bootstrap({ host }) {
   let tokenStats = { state: 0, memory: 0, total: 0 };
   let activeRun = null;
   let pendingOptions = null;
+  let scheduledOptions = null;
   let scheduleTimer = null;
   let statusTimer = null;
   let excludeTail = 0;
@@ -78,7 +79,7 @@ export function bootstrap({ host }) {
     const state = getCurrentState(tailOpts);
     const segments = buildMemorySegments(chat, rollups, settings, tailOpts);
 
-    const { memory, state: stateText, text: contextText } = buildContextPrompt(
+    const { characters, memory, state: stateText, text: contextText } = buildContextPrompt(
       settings,
       state,
       segments,
@@ -99,12 +100,13 @@ export function bootstrap({ host }) {
     }
 
     const rawCounts = await tokenService.measureSections({
+      characters,
       memory,
       state: stateText,
       protocol: protocolText,
     });
     tokenStats = {
-      memory: rawCounts.memory + rawCounts.protocol,
+      memory: rawCounts.characters + rawCounts.memory + rawCounts.protocol,
       state: rawCounts.state,
       total: rawCounts.total,
     };
@@ -247,18 +249,20 @@ export function bootstrap({ host }) {
   }
 
   function clearScheduleTimer() {
-    if (!scheduleTimer) return;
-    clearTimeout(scheduleTimer);
-    scheduleTimer = null;
+    if (scheduleTimer) {
+      clearTimeout(scheduleTimer);
+      scheduleTimer = null;
+    }
+    scheduledOptions = null;
   }
 
   function scheduleReconcile(options = {}, delay = 30) {
-    pendingOptions = mergeOptions(pendingOptions, options);
+    scheduledOptions = mergeOptions(scheduledOptions, options);
     if (scheduleTimer) return;
     scheduleTimer = setTimeout(() => {
       scheduleTimer = null;
-      const next = pendingOptions;
-      pendingOptions = null;
+      const next = scheduledOptions;
+      scheduledOptions = null;
       if (next) {
         void reconcile(next);
       }
@@ -327,6 +331,8 @@ export function bootstrap({ host }) {
 
   host.on(ev.CHAT_CHANGED, () => {
     excludeTail = 0;
+    clearScheduleTimer();
+    summaryRunner.cancelAll();
     extractRunner.cancelAll();
     shell?.resetSelection();
     scheduleReconcile({
@@ -431,6 +437,7 @@ export function bootstrap({ host }) {
 
   host.on(ev.MESSAGE_DELETED, () => {
     excludeTail = 0;
+    summaryRunner.cancelAll();
     extractRunner.cancelAll();
     clearScheduleTimer();
     // Always reconcile synchronously so regenerate builds coreChat against restored visibility and state.

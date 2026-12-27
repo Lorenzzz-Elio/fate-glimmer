@@ -88,7 +88,29 @@ export function renderSettingsView(container, api) {
           </section>
 
           <section class="fg-group-card">
+            <div class="fg-group-head">隐藏</div>
+            ${switchRow('保留最近 N 层', s.visibility.enableKeepRecent, 'data-bind="visibility.enableKeepRecent"')}
+            ${numberRow('保留层数', s.visibility.keepRecentCount, 'data-bind="visibility.keepRecentCount"', 0, 500)}
+          </section>
+
+          <section class="fg-group-card">
+            <div class="fg-group-head">副 API</div>
+            ${switchRow('摘要', Boolean(s.secondaryApi?.useForDigest), 'data-bind="secondaryApi.useForDigest"')}
+            ${switchRow('总结', Boolean(s.secondaryApi?.useForRollup), 'data-bind="secondaryApi.useForRollup"')}
+            <div class="fg-setting-row">
+              <div class="fg-setting-label fg-version-info">
+                <span>接口</span>
+                <span class="fg-version-status" data-fg-api-summary title="${escapeHtml(s.secondaryApi?.model || '')}">${escapeHtml(s.secondaryApi?.model || '')}</span>
+              </div>
+              <button type="button" class="fg-btn fg-btn-sm" data-action="config-secondary-api"><span>配置</span></button>
+            </div>
+          </section>
+        </div>
+
+        <div class="fg-settings-col">
+          <section class="fg-group-card">
             <div class="fg-group-head">注入</div>
+            ${switchRow('角色记录', s.inject.characters, 'data-bind="inject.characters"')}
             ${switchRow('当前状态', s.inject.state, 'data-bind="inject.state"')}
             <div class="fg-setting-row${digestViaSecondary ? ' is-disabled' : ''}" data-protocol-row>
               <span class="fg-setting-label">格式位置</span>
@@ -107,14 +129,6 @@ export function renderSettingsView(container, api) {
           </section>
 
           <section class="fg-group-card">
-            <div class="fg-group-head">隐藏</div>
-            ${switchRow('保留最近 N 层', s.visibility.enableKeepRecent, 'data-bind="visibility.enableKeepRecent"')}
-            ${numberRow('保留层数', s.visibility.keepRecentCount, 'data-bind="visibility.keepRecentCount"', 0, 500)}
-          </section>
-        </div>
-
-        <div class="fg-settings-col">
-          <section class="fg-group-card">
             <div class="fg-group-head">总结</div>
             ${switchRow('自动总结', s.summary.autoEnabled, 'data-bind="summary.autoEnabled"')}
             ${numberRow('触发条数', s.summary.autoTriggerCount, 'data-bind="summary.autoTriggerCount"', 2, 500)}
@@ -125,20 +139,7 @@ export function renderSettingsView(container, api) {
                 <button type="button" class="fg-seg-btn${s.summary.sourceMode === SUMMARY_MODES.BODY ? ' is-active' : ''}" data-mode="${SUMMARY_MODES.BODY}">通过正文</button>
               </div>
             </div>
-            ${numberRow('输出上限', s.summary.maxTokens, 'data-bind="summary.maxTokens"', 100, 16000)}
-          </section>
-
-          <section class="fg-group-card">
-            <div class="fg-group-head">副 API</div>
-            ${switchRow('摘要', Boolean(s.secondaryApi?.useForDigest), 'data-bind="secondaryApi.useForDigest"')}
-            ${switchRow('总结', Boolean(s.secondaryApi?.useForRollup), 'data-bind="secondaryApi.useForRollup"')}
-            <div class="fg-setting-row">
-              <div class="fg-setting-label fg-version-info">
-                <span>接口</span>
-                <span class="fg-version-status" data-fg-api-summary title="${escapeHtml(s.secondaryApi?.model || '')}">${escapeHtml(s.secondaryApi?.model || '')}</span>
-              </div>
-              <button type="button" class="fg-btn fg-btn-sm" data-action="config-secondary-api"><span>配置</span></button>
-            </div>
+            ${numberRow('输出上限', s.summary.maxTokens, 'data-bind="summary.maxTokens"', 100, 64000)}
           </section>
         </div>
       </div>
@@ -195,8 +196,9 @@ export function renderSettingsView(container, api) {
         syncDigestModeUI(Boolean(value));
       }
       if (path === 'enabled' && !value) {
-        const wasExtracting = api.extractRunner.isRunning();
-        api.extractRunner.cancelAll({ silent: !wasExtracting });
+        const wasBusy = api.extractRunner.isRunning() || api.summaryRunner.isRunning();
+        api.extractRunner.cancelAll({ silent: !wasBusy });
+        api.summaryRunner.cancelAll({ silent: !wasBusy });
       }
       const affectVisibility = path === 'enabled' || path.startsWith('visibility.');
       const affectBubbles = path === 'enabled';

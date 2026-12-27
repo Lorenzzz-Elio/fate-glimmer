@@ -1,5 +1,6 @@
 import { EXT_NAME } from '../core/constants.js';
 import { renderSettingsView } from '../settings/ui.js';
+import { createCharactersView } from '../state/characters-ui.js';
 import { renderStateView } from '../state/ui.js';
 import { createMemoryView } from '../summary/ui.js';
 import { ROMAN_CLOCK_HTML } from './clock.js';
@@ -49,6 +50,8 @@ function swapCrossfade(stageEl, makeNode, prevText, nextText, animate) {
 
 export function createShell(api) {
   let activeTab = 'memory';
+  let memorySubView = 'timeline';
+  let pendingRealmFrom = null;
   let isOpen = false;
   let overlay = null;
   let panel = null;
@@ -65,7 +68,23 @@ export function createShell(api) {
   let settleTimer = null;
   let unbindViewport = null;
 
-  const memoryView = createMemoryView(api);
+  function toggleMemoryRealm() {
+    const prev = memorySubView;
+    memorySubView = prev === 'characters' ? 'timeline' : 'characters';
+    pendingRealmFrom = prev;
+    updateMasthead('memory', true);
+    renderActiveTab(true);
+  }
+
+  const memoryView = createMemoryView(api, { onToggleRealm: toggleMemoryRealm });
+  const charactersView = createCharactersView(api, { onToggleRealm: toggleMemoryRealm });
+
+  function getMastheadMeta(tabId) {
+    if (tabId === 'memory' && memorySubView === 'characters') {
+      return { title: '多苹果之地', sub: 'PARADISUS IN EREMO' };
+    }
+    return getTabConfig(tabId);
+  }
 
   function scheduleTransitionCleanup() {
     if (settleTimer) clearTimeout(settleTimer);
@@ -100,7 +119,7 @@ export function createShell(api) {
 
   function updateMasthead(tabId, animate) {
     if (!titleStageEl || !subStageEl) return;
-    const nextTab = getTabConfig(tabId);
+    const nextTab = getMastheadMeta(tabId);
     const currentTitleEl = titleStageEl.querySelector('.fg-title-layer.is-current');
     const currentSubEl = subStageEl.querySelector('.fg-masthead-sub.is-current');
     titleStageEl.style.setProperty('--fg-title-chars', String(Array.from(nextTab.title).length));
@@ -137,16 +156,28 @@ export function createShell(api) {
   function animateBodyItems() {
     if (!bodyEl) return;
     const targets = bodyEl.querySelectorAll('.fg-card, .fg-group-card, .fg-empty');
-    targets.forEach((el, idx) => {
-      el.classList.remove('fg-stagger');
-      el.style.setProperty('--fg-i', String(Math.min(idx, 10)));
-      void el.offsetWidth;
-      el.classList.add('fg-stagger');
-    });
+    const limit = Math.min(targets.length, 12);
+    let hadStagger = false;
+    for (let i = 0; i < limit; i++) {
+      const el = targets[i];
+      if (el.classList.contains('fg-stagger')) {
+        el.classList.remove('fg-stagger');
+        hadStagger = true;
+      }
+      el.style.setProperty('--fg-i', String(Math.min(i, 10)));
+    }
+    if (hadStagger) {
+      void bodyEl.offsetWidth;
+    }
+    for (let i = 0; i < limit; i++) {
+      targets[i].classList.add('fg-stagger');
+    }
   }
 
   function renderActiveTab(animate = false) {
     if (!bodyEl) return;
+    const animateRealmFrom = pendingRealmFrom;
+    pendingRealmFrom = null;
     if (animate) {
       bodyEl.classList.remove('is-entered');
       void bodyEl.offsetWidth;
@@ -154,7 +185,11 @@ export function createShell(api) {
     if (activeTab === 'state') {
       renderStateView(bodyEl, api);
     } else if (activeTab === 'memory') {
-      memoryView.render(bodyEl);
+      if (memorySubView === 'characters') {
+        charactersView.render(bodyEl, { animateRealmFrom });
+      } else {
+        memoryView.render(bodyEl, { animateRealmFrom });
+      }
     } else {
       renderSettingsView(bodyEl, api);
     }
@@ -255,7 +290,13 @@ export function createShell(api) {
     overlay.querySelectorAll('.fg-tab').forEach(btn => {
       btn.addEventListener('click', () => {
         const next = btn.getAttribute('data-tab');
-        if (!next || next === activeTab) return;
+        if (!next) return;
+        if (next === activeTab) {
+          if (next === 'memory' && memorySubView === 'characters') {
+            toggleMemoryRealm();
+          }
+          return;
+        }
         activeTab = next;
         updateTabIndicator(true);
         updateMasthead(next, true);
@@ -348,7 +389,7 @@ export function createShell(api) {
   }
 
   function refreshMemory() {
-    if (!isOpen || activeTab !== 'memory' || !bodyEl) return;
+    if (!isOpen || activeTab !== 'memory' || !bodyEl || memorySubView !== 'timeline') return;
     memoryView.render(bodyEl);
   }
 
@@ -360,6 +401,9 @@ export function createShell(api) {
     refreshMemory,
     updateTokens,
     updateStatus,
-    resetSelection: () => memoryView.resetSelection(),
+    resetSelection: () => {
+      memoryView.resetSelection();
+      charactersView.resetQuery();
+    },
   };
 }

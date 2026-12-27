@@ -21,7 +21,14 @@ export const ICONS = {
     '<line x1="4.5" y1="6.5" x2="19.5" y2="6.5"/><line x1="4.5" y1="12" x2="19.5" y2="12"/><line x1="4.5" y1="17.5" x2="19.5" y2="17.5"/><circle cx="9" cy="6.5" r="1.75" fill="currentColor"/><circle cx="15" cy="12" r="1.75" fill="currentColor"/><circle cx="10" cy="17.5" r="1.75" fill="currentColor"/>',
   ),
   close: svg('<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>'),
-  search: svg('<circle cx="10.8" cy="10.8" r="6.2"/><path d="M15.6 15.6L20 20"/>'),
+  // 多苹果之地 · 简笔苹果与果柄（整体光学重心对齐 y=12）
+  apple: svg(
+    '<path d="M12 8.2C10.2 6.5 5.4 7.1 5.4 11.9c0 4.4 2.8 6.7 4.9 6.5.9-.1 1.2-.6 1.7-.6s.8.5 1.7.6c2.1.2 4.9-2.1 4.9-6.5 0-4.8-4.8-5.4-6.6-3.7z"/><path d="M12 8.2c.1-2 1.2-3.1 2.5-3.5"/>',
+  ),
+  // 命运无新意 · 极简三角与星点（适度光学微提，底边与苹果齐平）
+  fate: svg(
+    '<polygon points="12,4.9 19.4,18.5 4.6,18.5"/><circle cx="12" cy="13.8" r="1.25" fill="currentColor" stroke="none"/>',
+  ),
   plus: svg('<path d="M12 5.2v13.6M5.2 12h13.6"/>'),
   edit: svg('<path d="M4.5 19.5l3.6-.8L18.8 8a2.12 2.12 0 0 0-3-3L5.3 15.7z"/>'),
   trash: svg('<path d="M4.5 7h15M9.5 4.5h5M7.2 7l.9 11.4a1.5 1.5 0 0 0 1.5 1.4h4.8a1.5 1.5 0 0 0 1.5-1.4L16.8 7"/>'),

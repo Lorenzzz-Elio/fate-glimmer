@@ -1,3 +1,12 @@
+@font-face {
+  font-family: 'FG Cormorant Digits';
+  font-style: italic;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url('../assets/cormorant-digits-italic.woff2') format('woff2');
+  unicode-range: U+2F-3A;
+}
+
 /* 一刻命运粼粼 - scoped design tokens (zero hardcoded palette, derived from synced host anchors) */
 .fg-overlay,
 .fg-dialog-backdrop {

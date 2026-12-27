@@ -154,6 +154,7 @@
   z-index: 2;
   flex: 1 1 auto;
   min-height: 0;
+  contain: layout style;
   overflow-y: auto;
   scrollbar-gutter: stable both-edges;
   overscroll-behavior: contain;
@@ -163,11 +164,9 @@
   scrollbar-color: var(--fg-line-strong) transparent;
   opacity: 0;
   transform: translateY(7px);
-  filter: blur(2px);
   transition:
-    opacity 0.56s var(--fg-water-ease),
-    transform 0.62s var(--fg-water-ease),
-    filter 0.54s var(--fg-water-ease);
+    opacity 0.42s var(--fg-water-ease),
+    transform 0.48s var(--fg-water-ease);
 }
 
 .fg-body::-webkit-scrollbar { width: 6px; }
@@ -219,7 +218,6 @@
 .fg-body.is-entered {
   opacity: 1;
   transform: translateY(0);
-  filter: blur(0px);
 }
 
 @keyframes fg-rise-in {

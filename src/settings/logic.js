@@ -34,6 +34,9 @@ export function normalizeSettings(raw) {
     version: SCHEMA_VERSION,
     enabled: typeof src.enabled === 'boolean' ? src.enabled : DEFAULT_SETTINGS.enabled,
     inject: {
+      characters: typeof injectSrc.characters === 'boolean'
+        ? injectSrc.characters
+        : DEFAULT_SETTINGS.inject.characters,
       state: typeof injectSrc.state === 'boolean' ? injectSrc.state : DEFAULT_SETTINGS.inject.state,
       protocolTarget: validTargets.includes(injectSrc.protocolTarget)
         ? injectSrc.protocolTarget
@@ -54,7 +57,7 @@ export function normalizeSettings(raw) {
       autoTriggerCount: clampInt(sumSrc.autoTriggerCount, 2, 500, DEFAULT_SETTINGS.summary.autoTriggerCount),
       sourceMode: normalizeMode(sumSrc.sourceMode, DEFAULT_SETTINGS.summary.sourceMode),
       defaultManualBatch: clampInt(sumSrc.defaultManualBatch, 1, 500, DEFAULT_SETTINGS.summary.defaultManualBatch),
-      maxTokens: clampInt(sumSrc.maxTokens, 100, 16000, DEFAULT_SETTINGS.summary.maxTokens),
+      maxTokens: clampInt(sumSrc.maxTokens, 100, 64000, DEFAULT_SETTINGS.summary.maxTokens),
     },
     secondaryApi: {
       baseUrl: typeof apiSrc.baseUrl === 'string' ? apiSrc.baseUrl.trim() : DEFAULT_SETTINGS.secondaryApi.baseUrl,

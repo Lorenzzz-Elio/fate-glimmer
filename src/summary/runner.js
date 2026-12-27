@@ -12,9 +12,27 @@ export function createSummaryRunner({
   onAfterChange,
 }) {
   let running = false;
+  let activeController = null;
+  let generation = 0;
 
   function isRunning() {
     return running;
+  }
+
+  function cancelAll({ silent = true } = {}) {
+    generation += 1;
+    if (activeController) {
+      activeController.abort();
+      activeController = null;
+    }
+    const wasRunning = running;
+    running = false;
+    if (wasRunning) {
+      onStateChange?.();
+    }
+    if (!silent) {
+      onStatus?.({ type: 'idle', text: '' });
+    }
   }
 
   function getAvailableCount() {
@@ -56,6 +74,9 @@ export function createSummaryRunner({
       itemsText,
     });
 
+    const runGen = generation;
+    const controller = new AbortController();
+    activeController = controller;
     running = true;
     onStateChange?.();
     const prefix = trigger === 'auto' ? '自动总结中' : '总结中';
@@ -71,9 +92,14 @@ export function createSummaryRunner({
       const resultText = await llmService.complete({
         messages: [{ role: 'system', content: rollupPrompt }],
         maxTokens: settings.summary.maxTokens,
+        signal: controller.signal,
         useSecondary: Boolean(settings?.secondaryApi?.useForRollup),
         settings,
       });
+
+      if (runGen !== generation || controller.signal.aborted) {
+        return { ok: false, reason: 'cancelled' };
+      }
 
       const cleaned = String(resultText || '').trim();
       if (!cleaned) {
@@ -91,11 +117,19 @@ export function createSummaryRunner({
         text: `已总结第 ${rollup.floorRangeLabel} 层（${selection.targetCount} 条）`,
       });
     } catch (error) {
+      if (runGen !== generation || controller.signal.aborted) {
+        return { ok: false, reason: 'cancelled' };
+      }
       runError = error;
       const message = error instanceof Error ? error.message : String(error);
       onStatus?.({ type: 'error', text: `总结失败：${message}` });
     } finally {
-      running = false;
+      if (activeController === controller) {
+        activeController = null;
+      }
+      if (runGen === generation) {
+        running = false;
+      }
     }
 
     if (rollup) {
@@ -119,5 +153,5 @@ export function createSummaryRunner({
     });
   }
 
-  return { run, maybeAutoRun, isRunning, getAvailableCount };
+  return { run, maybeAutoRun, cancelAll, isRunning, getAvailableCount };
 }

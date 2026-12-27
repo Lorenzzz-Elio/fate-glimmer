@@ -104,12 +104,28 @@ function renderDigestCard(item, selectedKeys, extracting) {
   `;
 }
 
-export function createMemoryView(api) {
+export function createMemoryView(api, { onToggleRealm } = {}) {
   let query = '';
   const selectedKeys = new Set();
+  let currentRollups = [];
+  let currentActiveKeys = new Set();
+  let searchTimer = null;
 
   function resetSelection() {
+    query = '';
     selectedKeys.clear();
+    if (searchTimer) {
+      clearTimeout(searchTimer);
+      searchTimer = null;
+    }
+  }
+
+  function scheduleUpdate(container) {
+    if (searchTimer) clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      searchTimer = null;
+      updateContent(container);
+    }, 80);
   }
 
   function findMessageByUid(uid) {
@@ -134,7 +150,10 @@ export function createMemoryView(api) {
       <div class="fg-view-stack" data-fg-memory-view>
         <div class="fg-toolbar">
           <div class="fg-search-wrap">
-            ${ICONS.search}
+            <button type="button" class="fg-icon-btn fg-search-realm-btn" data-action="toggle-realm" aria-label="多苹果之地" title="多苹果之地">
+              <span class="fg-realm-stage" data-fg-realm-stage></span>
+            </button>
+            <span class="fg-search-divider" aria-hidden="true"></span>
             <input type="search" class="fg-search-input" value="${escapeHtml(query)}" placeholder="搜索">
             <div class="fg-search-actions">
               <button type="button" class="fg-icon-btn" data-action="backfill"></button>
@@ -146,10 +165,18 @@ export function createMemoryView(api) {
       </div>
     `;
 
+    container.querySelector('[data-action="toggle-realm"]')?.addEventListener('click', () => {
+      onToggleRealm?.();
+    });
+
     const searchInput = container.querySelector('.fg-search-input');
     let composing = false;
     searchInput?.addEventListener('compositionstart', () => {
       composing = true;
+      if (searchTimer) {
+        clearTimeout(searchTimer);
+        searchTimer = null;
+      }
     });
     searchInput?.addEventListener('compositionend', () => {
       composing = false;
@@ -159,20 +186,24 @@ export function createMemoryView(api) {
     searchInput?.addEventListener('input', () => {
       if (composing) return;
       query = searchInput.value;
-      updateContent(container);
+      scheduleUpdate(container);
     });
 
     container.querySelector('[data-action="backfill"]')?.addEventListener('click', async () => {
+      const settings = api.getSettings();
       const count = api.extractRunner.getMissingCount();
       if (count <= 0 || api.extractRunner.isRunning()) return;
-      const confirmed = await openConfirmDialog({
+      const choice = await openSummarizeDialog({
         title: '补全缺失摘要',
-        message: `当前缺失 ${count} 条摘要，应用后将逐层补全。`,
-        confirmText: '应用',
+        unit: '层数',
+        availableCount: count,
+        defaultCount: settings.summary.defaultManualBatch,
+        confirmIcon: ICONS.memory,
       });
-      if (!confirmed) return;
-      const added = api.extractRunner.backfillMissing();
-      if (added > 0) render(container);
+      if (!choice) return;
+      const task = api.extractRunner.backfillMissing(choice.count);
+      render(container);
+      await task;
     });
 
     container.querySelector('[data-action="summarize"]')?.addEventListener('click', async () => {
@@ -193,6 +224,132 @@ export function createMemoryView(api) {
         trigger: 'manual',
       });
     });
+
+    const contentEl = container.querySelector('[data-fg-memory-content]');
+    contentEl?.addEventListener('change', event => {
+      const input = event.target.closest('[data-select-key]');
+      if (!input) return;
+      const key = input.getAttribute('data-select-key');
+      if (input.checked) {
+        selectedKeys.add(key);
+      } else {
+        selectedKeys.delete(key);
+      }
+      updateContent(container);
+    });
+
+    contentEl?.addEventListener('click', async event => {
+      const btn = event.target.closest('[data-action]');
+      if (!btn) return;
+      const action = btn.getAttribute('data-action');
+
+      if (action === 'toggle-all') {
+        if (selectedKeys.size === currentActiveKeys.size) {
+          selectedKeys.clear();
+        } else {
+          currentActiveKeys.forEach(k => selectedKeys.add(k));
+        }
+        updateContent(container);
+        return;
+      }
+
+      if (action === 'batch-delete') {
+        const confirmed = await openConfirmDialog({
+          title: '批量删除',
+          message: `确认删除选中的 ${selectedKeys.size} 项？`,
+        });
+        if (!confirmed) return;
+
+        const rollupIds = [];
+        let chatDirty = false;
+        for (const k of selectedKeys) {
+          if (k.startsWith('r:')) {
+            rollupIds.push(k.slice(2));
+          } else if (k.startsWith('d:')) {
+            const msg = findMessageByUid(k.slice(2));
+            if (msg && deleteMessageDigest(msg)) {
+              chatDirty = true;
+            }
+          }
+        }
+        if (rollupIds.length > 0) {
+          deleteRollupsByIds(api.host, rollupIds);
+        }
+        selectedKeys.clear();
+        if (chatDirty) {
+          await api.host.saveChat();
+        }
+        await api.reconcile({ syncVisibility: true, refreshUI: true });
+        return;
+      }
+
+      if (action === 'toggle-rollup' || action === 'edit-rollup' || action === 'del-rollup') {
+        const card = btn.closest('[data-rollup-id]');
+        const id = card?.getAttribute('data-rollup-id');
+        const rollup = id ? currentRollups.find(r => r.id === id) : null;
+        if (!rollup) return;
+
+        if (action === 'toggle-rollup') {
+          const collapsed = toggleRollupCollapsed(api.host, id);
+          if (collapsed === null) return;
+          const isOpen = !collapsed;
+          card.classList.toggle('is-open', isOpen);
+          btn.setAttribute('aria-expanded', String(isOpen));
+          await api.reconcile({ syncVisibility: false, refreshUI: false });
+        } else if (action === 'edit-rollup') {
+          const next = await openTextEditDialog({
+            title: `编辑第 ${rollup.floorRangeLabel} 层总结`,
+            value: rollup.text,
+            rows: 8,
+          });
+          if (next === null) return;
+          updateRollupText(api.host, id, next);
+          await api.reconcile({ syncVisibility: false, refreshUI: true });
+        } else {
+          const confirmed = await openConfirmDialog({
+            title: '删除总结',
+            message: `删除后将恢复第 ${rollup.floorRangeLabel} 层的摘要列表。`,
+          });
+          if (!confirmed) return;
+          deleteRollup(api.host, id);
+          selectedKeys.delete(`r:${id}`);
+          await api.reconcile({ syncVisibility: true, refreshUI: true });
+        }
+        return;
+      }
+
+      if (action === 'regen-digest' || action === 'edit-digest' || action === 'del-digest') {
+        const el = btn.closest('[data-digest-uid]');
+        const uid = el?.getAttribute('data-digest-uid');
+        const msg = uid ? findMessageByUid(uid) : null;
+        if (!msg) return;
+
+        if (action === 'regen-digest') {
+          if (api.extractRunner.regenerate(uid)) {
+            render(container);
+          }
+        } else if (action === 'edit-digest') {
+          const slot = getActiveSlot(msg, EXT_KEY);
+          const result = await openDigestEditDialog({
+            title: '编辑摘要',
+            time: slot?.time || '',
+            mem: slot?.mem || '',
+          });
+          if (!result) return;
+          setMessageDigest(msg, result.mem, result.time);
+          await api.saveChatAndReconcile({ syncVisibility: false, refreshUI: true });
+        } else {
+          const confirmed = await openConfirmDialog({
+            title: '删除摘要',
+            message: '确认删除该楼层摘要？',
+          });
+          if (!confirmed) return;
+          deleteMessageDigest(msg);
+          selectedKeys.delete(`d:${uid}`);
+          await api.saveChatAndReconcile({ syncVisibility: false, refreshUI: true });
+        }
+      }
+    });
   }
 
   function updateContent(container) {
@@ -200,26 +357,33 @@ export function createMemoryView(api) {
     if (!contentEl) return;
 
     const chat = api.host.getChat();
-    const rollups = getRollups(api.host);
-    const items = buildTimelineViewItems(chat, rollups, query);
+    currentRollups = getRollups(api.host);
+    const items = buildTimelineViewItems(chat, currentRollups, query);
     const extracting = api.extractRunner.isRunning();
 
     const activeKeys = new Set();
     for (const item of items) {
       activeKeys.add(item.kind === 'rollup' ? `r:${item.id}` : `d:${item.uid}`);
     }
+    currentActiveKeys = activeKeys;
     for (const k of Array.from(selectedKeys)) {
       if (!activeKeys.has(k)) selectedKeys.delete(k);
     }
 
     const listHtml = items.length
       ? items.map(item => (item.kind === 'rollup' ? renderRollupCard(item, selectedKeys, extracting) : renderDigestCard(item, selectedKeys, extracting))).join('')
-      : `
+      : (query.trim()
+        ? `
         <div class="fg-empty">
           ${ICONS.empty}
-          <span>${query ? '无匹配记录' : '暂无摘要'}</span>
+          <span>无匹配记录</span>
         </div>
-      `;
+      `
+        : `
+        <div class="fg-empty" aria-label="暂无摘要">
+          <span class="fg-sigil fg-sigil-fate fg-empty-sigil" aria-hidden="true"></span>
+        </div>
+      `);
 
     const allSelected = activeKeys.size > 0 && selectedKeys.size === activeKeys.size;
 
@@ -236,133 +400,20 @@ export function createMemoryView(api) {
 
       <div class="fg-list">${listHtml}</div>
     `;
-
-    contentEl.querySelector('[data-action="toggle-all"]')?.addEventListener('click', () => {
-      if (selectedKeys.size === activeKeys.size) {
-        selectedKeys.clear();
-      } else {
-        activeKeys.forEach(k => selectedKeys.add(k));
-      }
-      updateContent(container);
-    });
-
-    contentEl.querySelector('[data-action="batch-delete"]')?.addEventListener('click', async () => {
-      const confirmed = await openConfirmDialog({
-        title: '批量删除',
-        message: `确认删除选中的 ${selectedKeys.size} 项？`,
-      });
-      if (!confirmed) return;
-
-      const rollupIds = [];
-      let chatDirty = false;
-      for (const k of selectedKeys) {
-        if (k.startsWith('r:')) {
-          rollupIds.push(k.slice(2));
-        } else if (k.startsWith('d:')) {
-          const msg = findMessageByUid(k.slice(2));
-          if (msg && deleteMessageDigest(msg)) {
-            chatDirty = true;
-          }
-        }
-      }
-      if (rollupIds.length > 0) {
-        deleteRollupsByIds(api.host, rollupIds);
-      }
-      selectedKeys.clear();
-      if (chatDirty) {
-        await api.host.saveChat();
-      }
-      await api.reconcile({ syncVisibility: true, refreshUI: true });
-    });
-
-    contentEl.querySelectorAll('[data-select-key]').forEach(input => {
-      input.addEventListener('change', () => {
-        const key = input.getAttribute('data-select-key');
-        if (input.checked) {
-          selectedKeys.add(key);
-        } else {
-          selectedKeys.delete(key);
-        }
-        updateContent(container);
-      });
-    });
-
-    contentEl.querySelectorAll('[data-rollup-id]').forEach(card => {
-      const id = card.getAttribute('data-rollup-id');
-      const rollup = rollups.find(r => r.id === id);
-      if (!rollup) return;
-
-      card.querySelector('[data-action="toggle-rollup"]')?.addEventListener('click', async event => {
-        const collapsed = toggleRollupCollapsed(api.host, id);
-        if (collapsed === null) return;
-        const isOpen = !collapsed;
-        card.classList.toggle('is-open', isOpen);
-        event.currentTarget?.setAttribute('aria-expanded', String(isOpen));
-        await api.reconcile({ syncVisibility: false, refreshUI: false });
-      });
-
-      card.querySelector('[data-action="edit-rollup"]')?.addEventListener('click', async () => {
-        const next = await openTextEditDialog({
-          title: `编辑第 ${rollup.floorRangeLabel} 层总结`,
-          value: rollup.text,
-          rows: 8,
-        });
-        if (next === null) return;
-        updateRollupText(api.host, id, next);
-        await api.reconcile({ syncVisibility: false, refreshUI: true });
-      });
-
-      card.querySelector('[data-action="del-rollup"]')?.addEventListener('click', async () => {
-        const confirmed = await openConfirmDialog({
-          title: '删除总结',
-          message: `删除后将恢复第 ${rollup.floorRangeLabel} 层的摘要列表。`,
-        });
-        if (!confirmed) return;
-        deleteRollup(api.host, id);
-        selectedKeys.delete(`r:${id}`);
-        await api.reconcile({ syncVisibility: true, refreshUI: true });
-      });
-    });
-
-    contentEl.querySelectorAll('[data-digest-uid]').forEach(el => {
-      const uid = el.getAttribute('data-digest-uid');
-      const msg = findMessageByUid(uid);
-      if (!msg) return;
-
-      el.querySelector('[data-action="regen-digest"]')?.addEventListener('click', () => {
-        if (api.extractRunner.regenerate(uid)) {
-          render(container);
-        }
-      });
-
-      el.querySelector('[data-action="edit-digest"]')?.addEventListener('click', async () => {
-        const slot = getActiveSlot(msg, EXT_KEY);
-        const result = await openDigestEditDialog({
-          title: '编辑摘要',
-          time: slot?.time || '',
-          mem: slot?.mem || '',
-        });
-        if (!result) return;
-        setMessageDigest(msg, result.mem, result.time);
-        await api.saveChatAndReconcile({ syncVisibility: false, refreshUI: true });
-      });
-
-      el.querySelector('[data-action="del-digest"]')?.addEventListener('click', async () => {
-        const confirmed = await openConfirmDialog({
-          title: '删除摘要',
-          message: '确认删除该楼层摘要？',
-        });
-        if (!confirmed) return;
-        deleteMessageDigest(msg);
-        selectedKeys.delete(`d:${uid}`);
-        await api.saveChatAndReconcile({ syncVisibility: false, refreshUI: true });
-      });
-    });
   }
 
-  function render(container) {
+  function render(container, { animateRealmFrom = null } = {}) {
     if (!container.querySelector('[data-fg-memory-view]')) {
       mountShell(container);
+    }
+
+    const realmStage = container.querySelector('[data-fg-realm-stage]');
+    if (realmStage) {
+      if (animateRealmFrom === 'characters') {
+        realmStage.innerHTML = `<span class="fg-realm-glyph is-leaving">${ICONS.fate}</span><span class="fg-realm-glyph is-entering">${ICONS.apple}</span>`;
+      } else if (!realmStage.children.length) {
+        realmStage.innerHTML = `<span class="fg-realm-glyph is-current">${ICONS.apple}</span>`;
+      }
     }
 
     const searchInput = container.querySelector('.fg-search-input');

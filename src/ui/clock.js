@@ -23,8 +23,8 @@ function buildFlameTongue(cx, cy, y0, h, w, sway, angle, fillOpacity, strokeWidt
   return `<path d="${d}" fill="currentColor" fill-opacity="${fillOpacity}" stroke-width="${strokeWidth}" transform="rotate(${angle} ${cx} ${cy})"/>`;
 }
 
-// Shared occult/alchemical line glyphs reused across the dial and editorial timepiece.
-export const OCCULT_GLYPHS = {
+// Occult/alchemical line glyphs around the dial rim.
+const OCCULT_GLYPHS = {
   solarEye:
     '<path d="M-12 0 Q0 -9 12 0 Q0 9 -12 0 Z" stroke-width="1.05"/><circle r="3.2" fill="currentColor" stroke="none"/><line x1="0" y1="-11" x2="0" y2="-6.5" stroke-width="0.85"/><line x1="0" y1="6.5" x2="0" y2="11" stroke-width="0.85"/>',
   crescent:
