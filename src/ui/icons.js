@@ -12,13 +12,13 @@ export const ICONS = {
   state: svg(
     '<circle cx="12" cy="12" r="7.5"/><path d="M12 7.8V12l2.8 1.6"/><circle cx="12" cy="12" r="0.8" fill="currentColor" stroke="none"/>',
   ),
-  // 书卷 / 记忆
+  // 书卷 / 记忆（外框与中缝对齐 y=12，视觉高度与钟面/调校齐平）
   memory: svg(
-    '<path d="M4.5 5.8c2.2-.9 5.2-.9 7.5.8 2.3-1.7 5.3-1.7 7.5-.8v11.8c-2.2-.9-5.2-.9-7.5.8-2.3-1.7-5.3-1.7-7.5-.8z"/><path d="M12 6.6v11.8"/>',
+    '<path d="M4.2 5.55c2.3-.9 5.4-.9 7.8.8 2.4-1.7 5.5-1.7 7.8-.8v12.8c-2.3-.9-5.4-.9-7.8.8-2.4-1.7-5.5-1.7-7.8-.8z"/><path d="M12 6.35v12.8"/>',
   ),
-  // 调校 / 设置
+  // 调校 / 设置（圆钮显式 stroke="none" 避免小字号下描边粘连）
   settings: svg(
-    '<line x1="4.5" y1="6.5" x2="19.5" y2="6.5"/><line x1="4.5" y1="12" x2="19.5" y2="12"/><line x1="4.5" y1="17.5" x2="19.5" y2="17.5"/><circle cx="9" cy="6.5" r="1.75" fill="currentColor"/><circle cx="15" cy="12" r="1.75" fill="currentColor"/><circle cx="10" cy="17.5" r="1.75" fill="currentColor"/>',
+    '<line x1="4.5" y1="6.5" x2="19.5" y2="6.5"/><line x1="4.5" y1="12" x2="19.5" y2="12"/><line x1="4.5" y1="17.5" x2="19.5" y2="17.5"/><circle cx="9" cy="6.5" r="1.95" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="1.95" fill="currentColor" stroke="none"/><circle cx="10" cy="17.5" r="1.95" fill="currentColor" stroke="none"/>',
   ),
   close: svg('<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>'),
   // 多苹果之地 · 简笔苹果与果柄（整体光学重心对齐 y=12）
@@ -34,7 +34,7 @@ export const ICONS = {
   trash: svg('<path d="M4.5 7h15M9.5 4.5h5M7.2 7l.9 11.4a1.5 1.5 0 0 0 1.5 1.4h4.8a1.5 1.5 0 0 0 1.5-1.4L16.8 7"/>'),
   chevron: svg('<path d="M9.5 6.5L15 12l-5.5 5.5"/>'),
   arrowRight: svg('<path d="M5 12h14M13.5 6.5L19 12l-5.5 5.5"/>'),
-  check: svg('<path d="M5.5 12.5l4.2 4.2L18.5 8"/>', 'fg-check-svg', '2.2'),
+  check: svg('<path d="M5.5 12.1l4.2 4.2L18.5 7.6"/>', 'fg-check-svg', '2.2'),
   selectAll: svg(
     '<rect x="4.5" y="4.5" width="12" height="12" rx="2.5"/><path d="M8.5 19.5H17a2.5 2.5 0 0 0 2.5-2.5V8.5"/><path d="M7.6 10.6l2.2 2.2 3.8-4.2"/>',
   ),
@@ -51,7 +51,7 @@ export const ICONS = {
     '<path d="M20.2 3.8c-4.7.5-9.1 3-12 7.4L4.2 20l8.8-4c4.4-2.9 6.9-7.3 7.2-12.2z"/><path d="M4.2 20l7.6-7.6"/><path d="M10.8 13.4l3.6.6"/>',
   ),
   spinner: svg('<path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5"/>', 'fg-spin'),
-  empty: svg('<path d="M5.5 7.5c2-1 4.5-1 6.5.6 2-1.6 4.5-1.6 6.5-.6v10c-2-1-4.5-1-6.5.6-2-1.6-4.5-1.6-6.5-.6z"/><path d="M12 8.1v10"/>'),
+  empty: svg('<path d="M5.5 7.1c2-1 4.5-1 6.5.6 2-1.6 4.5-1.6 6.5-.6v10c-2-1-4.5-1-6.5.6-2-1.6-4.5-1.6-6.5-.6z"/><path d="M12 7.7v10"/>'),
 };
 
 export function escapeHtml(value) {

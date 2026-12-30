@@ -162,10 +162,7 @@ export function renderStateView(container, api) {
       </section>
 
       <div class="fg-section-head">
-        <div class="fg-section-title">
-          <span class="fg-accent-icon">${ICONS.clue}</span>
-          <span class="fg-section-text">伏笔</span>
-        </div>
+        <div class="fg-section-title"><span class="fg-accent-icon">${ICONS.clue}</span><span class="fg-section-text">伏笔</span></div>
         <button type="button" class="fg-icon-btn" data-action="add-clue" aria-label="新增伏笔" title="新增伏笔">${ICONS.plus}</button>
       </div>
 
@@ -192,18 +189,21 @@ export function renderStateView(container, api) {
     await api.reconcile({ syncVisibility: false, refreshUI: true });
   });
 
-  container.querySelectorAll('[data-clue-name]').forEach(card => {
-    const name = card.getAttribute('data-clue-name');
+  container.querySelector('.fg-clue-grid')?.addEventListener('click', async event => {
+    const btn = event.target.closest('[data-action]');
+    if (!btn) return;
+    const name = btn.closest('[data-clue-name]')?.getAttribute('data-clue-name');
+    if (!name) return;
     const clue = state.clues.find(item => item.name === name);
+    if (!clue) return;
 
-    card.querySelector('[data-action="edit-clue"]')?.addEventListener('click', async () => {
+    const action = btn.getAttribute('data-action');
+    if (action === 'edit-clue') {
       const result = await openClueDialog({ title: '编辑伏笔', initial: clue });
       if (!result) return;
       upsertManualClue(api.host, result, name);
       await api.reconcile({ syncVisibility: false, refreshUI: true });
-    });
-
-    card.querySelector('[data-action="del-clue"]')?.addEventListener('click', async () => {
+    } else if (action === 'del-clue') {
       const confirmed = await openConfirmDialog({
         title: '删除伏笔',
         message: `确认移除「${name}」？`,
@@ -211,6 +211,6 @@ export function renderStateView(container, api) {
       if (!confirmed) return;
       removeManualClue(api.host, name);
       await api.reconcile({ syncVisibility: false, refreshUI: true });
-    });
+    }
   });
 }

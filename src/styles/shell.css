@@ -114,17 +114,38 @@
   border-radius: 999px;
 }
 
-.fg-btn-icon { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; line-height: 0; flex: 0 0 auto; }
-.fg-btn-icon .fg-icon { display: block; width: 100%; height: 100%; }
-.fg-btn-label { display: inline-flex; align-items: center; line-height: normal; }
+/* 同构行内图标对齐契约：
+   图标与同行文字必须处于同一 inline 行盒（禁止父容器设 flex 拆成独立弹性项，否则 Blink 与 WebKit
+   在 unicode-range 子集字体下的 strut 基线差会导致两端反方向偏移约 1px）。
+   vertical-align: baseline 将图标底边锚定到真实文字基线，translate: 0 calc(50% - 0.5cap) 以亚像素精度
+   将图标几何中心（50% 自高，自动适配任意图标尺寸）对齐到当前字体大写字高中心（0.5cap），且不与 transform 旋转冲突。 */
+:is(
+  .fg-btn-icon,
+  .fg-accent-icon,
+  .fg-chevron,
+  .fg-btn > .fg-icon,
+  .fg-status-bar > .fg-icon,
+  .fg-update-meta > .fg-icon
+) {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  line-height: 0;
+  vertical-align: baseline;
+  translate: 0 calc(50% - 0.5cap);
+}
+
+:is(.fg-btn-icon, .fg-accent-icon, .fg-chevron) .fg-icon {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
 
 .fg-status-bar {
   position: relative;
   z-index: 1;
   flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  display: block;
   max-height: 0;
   margin: 0 20px;
   padding: 0 12px;
@@ -133,11 +154,19 @@
   border-left: 2px solid var(--fg-brass);
   background: var(--fg-glass-card);
   font-size: 0.78em;
-  line-height: 1.3;
+  line-height: 1.4;
   color: var(--fg-subtle);
+  white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
   opacity: 0;
   transition: max-height 0.3s var(--fg-expo), opacity 0.26s var(--fg-ease), padding 0.3s var(--fg-expo), margin 0.3s var(--fg-expo);
+}
+
+.fg-status-bar > .fg-icon {
+  width: 14px;
+  height: 14px;
+  margin-right: 8px;
 }
 
 .fg-status-bar.is-visible {

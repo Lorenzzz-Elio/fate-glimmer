@@ -6,7 +6,7 @@
   width: min(700px, 108%);
   aspect-ratio: 1;
   transform: translate(35%, 34%);
-  font-family: 'Cinzel', 'Palatino Linotype', 'Book Antiqua', 'Baskerville', 'Times New Roman', Georgia, var(--fg-serif);
+  font-family: 'Cinzel', 'Palatino Linotype', 'Book Antiqua', 'Baskerville', 'Times New Roman', Georgia, serif;
   -webkit-mask-image: radial-gradient(circle at 52% 52%, black 46%, color-mix(in srgb, black 68%, transparent) 74%, transparent 100%);
   mask-image: radial-gradient(circle at 52% 52%, black 46%, color-mix(in srgb, black 68%, transparent) 74%, transparent 100%);
   pointer-events: none;

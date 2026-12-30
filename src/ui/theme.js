@@ -83,6 +83,10 @@ function liftRgb(c, amount) {
   };
 }
 
+function compositeOver(fg, bg) {
+  return fg.a < 1 ? mixRgb(fg, bg, fg.a) : { r: fg.r, g: fg.g, b: fg.b, a: 1 };
+}
+
 const toRgb = c => `rgb(${c.r}, ${c.g}, ${c.b})`;
 
 // Derive core color anchors strictly from host body text and blur tint RGB (opacity recipes live in tokens.css).
@@ -103,10 +107,21 @@ export function deriveThemeTokens({ body, blur, quote, em } = {}) {
     surface = relativeLuminance(text) > 0.35 ? scaleRgb(text, 0.14) : liftRgb(text, 0.88);
   }
 
+  if (parsedBody && parsedBody.a >= 0.4 && parsedBody.a < 1) {
+    const composited = compositeOver(parsedBody, surface);
+    if (contrastRatio(composited, surface) >= 4.5) {
+      text = composited;
+    }
+  }
+  if (contrastRatio(text, surface) > 14.5) {
+    text = mixRgb(text, surface, 0.84);
+  }
+
   const isDark = relativeLuminance(surface) < 0.45;
-  const tintCandidate = [parseColor(quote), parseColor(em)].find(
-    c => c && c.a >= 0.4 && contrastRatio(c, surface) >= 3.0,
-  );
+  const tintCandidate = [parseColor(quote), parseColor(em)]
+    .filter(c => c && c.a >= 0.4)
+    .map(c => compositeOver(c, surface))
+    .find(c => contrastRatio(c, surface) >= 3.0);
   const brass = tintCandidate ? mixRgb(tintCandidate, text, 0.36) : text;
 
   const recess = scaleRgb(isDark ? surface : text, isDark ? 0.18 : 0.30);

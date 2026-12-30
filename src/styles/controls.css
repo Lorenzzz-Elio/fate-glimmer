@@ -1,11 +1,9 @@
 /* Shared frosted interactive controls (hidden native inputs, zero scale jitter, aligned SVG) */
 .fg-btn {
+  --fg-btn-h: 34px;
   appearance: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 34px;
+  display: inline-block;
+  height: var(--fg-btn-h);
   padding: 0 14px;
   border-radius: var(--fg-radius-sm);
   border: 1px solid var(--fg-line);
@@ -15,7 +13,8 @@
   font-family: inherit;
   font-size: 0.83em;
   font-weight: 500;
-  line-height: normal;
+  line-height: calc(var(--fg-btn-h) - 2px);
+  text-align: center;
   white-space: nowrap;
   cursor: pointer;
   transition:
@@ -26,11 +25,8 @@
     opacity 0.18s ease;
 }
 
-.fg-btn > span {
-  display: inline-flex;
-  align-items: center;
-  line-height: normal;
-  text-box: trim-both cap alphabetic;
+.fg-btn > .fg-icon {
+  margin-right: 6px;
 }
 
 .fg-btn:hover:not(:disabled) {
@@ -54,9 +50,15 @@
 }
 
 .fg-btn-sm {
-  height: 30px;
+  --fg-btn-h: 30px;
   padding: 0 11px;
   font-size: 0.78em;
+}
+
+.fg-btn-sm > .fg-icon {
+  width: 14px;
+  height: 14px;
+  margin-right: 5px;
 }
 
 .fg-icon-btn {
@@ -245,7 +247,7 @@
   background: var(--fg-glass-input) !important;
   background-image: none !important;
   color: var(--fg-text) !important;
-  font-family: var(--fg-font) !important;
+  font-family: inherit !important;
   font-size: 0.84em;
   line-height: 1.5;
   outline: none !important;
@@ -331,7 +333,6 @@
   font-size: 0.72em;
   font-variant-numeric: tabular-nums;
   line-height: 1;
-  text-box: trim-both cap alphabetic;
   color: var(--fg-subtle);
   white-space: nowrap;
   flex: 0 0 auto;

@@ -47,8 +47,6 @@ export function normalizeSlot(slot) {
     mem: String(slot.mem || '').trim(),
     raw: String(slot.raw || ''),
     hasRecord: Boolean(slot.hasRecord),
-    memEdited: Boolean(slot.memEdited),
-    timeEdited: Boolean(slot.timeEdited),
     sourceHash: String(slot.sourceHash || ''),
     updatedAt: Number.isFinite(slot.updatedAt) ? slot.updatedAt : 0,
   };
@@ -64,26 +62,19 @@ export function computeTextFingerprint(text) {
   return `${str.length}:${(hash >>> 0).toString(36)}`;
 }
 
-export function buildSlotFromMessage(message, existingSlot = null, tagName = TAG_NAME, parsedText = undefined) {
+export function buildSlotFromMessage(message, tagName = TAG_NAME, parsedText = undefined) {
   const rawText = typeof message?.mes === 'string' ? message.mes : '';
   const sourceHash = computeTextFingerprint(rawText);
   const effectiveText = typeof parsedText === 'string' ? parsedText : rawText;
   const parsed = parseRecord(effectiveText, tagName);
 
-  // Preserve manual edits when the underlying message text has not changed.
-  const unchangedSource = existingSlot?.sourceHash === sourceHash;
-  const keepManualMem = Boolean(existingSlot?.memEdited && unchangedSource);
-  const keepManualTime = Boolean(existingSlot?.timeEdited && unchangedSource);
-
   return {
-    time: keepManualTime ? existingSlot.time : parsed.time,
+    time: parsed.time,
     chars: parsed.chars,
     clues: parsed.clues,
-    mem: keepManualMem ? existingSlot.mem : parsed.mem,
+    mem: parsed.mem,
     raw: parsed.raw,
     hasRecord: parsed.hasRecord,
-    memEdited: keepManualMem,
-    timeEdited: keepManualTime,
     sourceHash,
     updatedAt: Date.now(),
   };

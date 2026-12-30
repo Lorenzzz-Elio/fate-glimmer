@@ -1,6 +1,6 @@
 import { EXT_KEY, SCHEMA_VERSION, TAG_NAME } from '../core/constants.js';
 import { normalizeBirthday, normalizeStoryTime } from '../core/time.js';
-import { parseRecord, upsertRecordBlock } from '../parser/logic.js';
+import { extractLastRecordBlock, parseRecord, patchRecordBlock, upsertRecordBlock } from '../parser/logic.js';
 import {
   buildSlotFromMessage,
   computeTextFingerprint,
@@ -39,7 +39,7 @@ function ensureMessageContainer(message) {
   return container;
 }
 
-function ensureAllMessageUids(chat) {
+export function ensureAllMessageUids(chat) {
   if (!Array.isArray(chat)) return false;
   let dirty = false;
   const seen = new Set();
@@ -84,7 +84,7 @@ export function syncMessageRecord(message, tagName = TAG_NAME, formatText = null
   const swipeKey = getSwipeId(message);
   const existing = normalizeSlot(container.swipes[swipeKey]);
   const parsedText = typeof formatText === 'function' ? formatText(message) : undefined;
-  const next = buildSlotFromMessage(message, existing, tagName, parsedText);
+  const next = buildSlotFromMessage(message, tagName, parsedText);
 
   const unchanged =
     existing &&
@@ -93,8 +93,6 @@ export function syncMessageRecord(message, tagName = TAG_NAME, formatText = null
     existing.raw === next.raw &&
     existing.time === next.time &&
     existing.mem === next.mem &&
-    existing.memEdited === next.memEdited &&
-    existing.timeEdited === next.timeEdited &&
     sameChars(existing.chars, next.chars) &&
     sameClues(existing.clues, next.clues);
 
@@ -120,37 +118,10 @@ export function syncAllMessageRecords(chat, tagName = TAG_NAME, formatText = nul
   return dirty;
 }
 
-export function setMessageDigest(message, newMem, newTime = undefined) {
-  if (!message || typeof message !== 'object' || message.is_user) return false;
-  const container = ensureMessageContainer(message);
-  const swipeKey = getSwipeId(message);
-  const existing = normalizeSlot(container.swipes[swipeKey]);
-  const sourceHash = computeTextFingerprint(message.mes || '');
-  const trimmedMem = String(newMem ?? '').trim();
-  const nextTime = newTime !== undefined ? normalizeStoryTime(newTime) : (existing?.time || '');
-  const timeEdited = newTime !== undefined ? true : Boolean(existing?.timeEdited);
-  const next = {
-    time: nextTime,
-    chars: existing?.chars || [],
-    clues: existing?.clues || [],
-    mem: trimmedMem,
-    raw: existing?.raw || '',
-    hasRecord: Boolean(existing?.hasRecord || trimmedMem || nextTime),
-    memEdited: true,
-    timeEdited,
-    sourceHash,
-    updatedAt: Date.now(),
-  };
-  container.swipes[swipeKey] = next;
-  return true;
-}
-
-export function applyGeneratedRecord(message, rawRecord, tagName = TAG_NAME, formatText = null) {
-  if (!message || typeof message !== 'object' || message.is_user) return false;
+function commitMessageRecordText(message, nextText, tagName = TAG_NAME, formatText = null) {
   const container = ensureMessageContainer(message);
   const swipeKey = getSwipeId(message);
   const swipeIndex = Number(swipeKey);
-  const nextText = upsertRecordBlock(message.mes || '', rawRecord, tagName);
   message.mes = nextText;
   if (Array.isArray(message.swipes) && swipeIndex >= 0 && swipeIndex < message.swipes.length) {
     message.swipes[swipeIndex] = nextText;
@@ -164,29 +135,46 @@ export function applyGeneratedRecord(message, rawRecord, tagName = TAG_NAME, for
     mem: parsed.mem,
     raw: parsed.raw,
     hasRecord: parsed.hasRecord,
-    memEdited: false,
-    timeEdited: false,
     sourceHash: computeTextFingerprint(nextText),
     updatedAt: Date.now(),
   };
   return true;
 }
 
-export function deleteMessageDigest(message) {
+function writePatchedRecord(message, patch, tagName = TAG_NAME, formatText = null) {
+  const rawText = typeof message.mes === 'string' ? message.mes : '';
+  let patchOptions;
+  if (typeof formatText === 'function') {
+    const promptBlock = extractLastRecordBlock(formatText(message), tagName);
+    patchOptions = { targetRaw: promptBlock ? promptBlock.raw : '' };
+  }
+  const nextText = patchRecordBlock(rawText, patch, tagName, patchOptions);
+  return commitMessageRecordText(message, nextText, tagName, formatText);
+}
+
+export function setMessageDigest(message, newMem, newTime = undefined, tagName = TAG_NAME, formatText = null) {
+  if (!message || typeof message !== 'object' || message.is_user) return false;
+  const patch = { mem: String(newMem ?? '').trim() };
+  if (newTime !== undefined) {
+    patch.time = normalizeStoryTime(newTime);
+  }
+  return writePatchedRecord(message, patch, tagName, formatText);
+}
+
+export function applyGeneratedRecord(message, rawRecord, tagName = TAG_NAME, formatText = null) {
+  if (!message || typeof message !== 'object' || message.is_user) return false;
+  const nextText = upsertRecordBlock(message.mes || '', rawRecord, tagName);
+  return commitMessageRecordText(message, nextText, tagName, formatText);
+}
+
+export function deleteMessageDigest(message, tagName = TAG_NAME, formatText = null) {
   if (!message || message.is_user) return false;
   const container = message?.extra?.[EXT_KEY];
   if (!container?.swipes) return false;
   const swipeKey = getSwipeId(message);
   const existing = normalizeSlot(container.swipes[swipeKey]);
   if (!existing) return false;
-  container.swipes[swipeKey] = {
-    ...existing,
-    mem: '',
-    memEdited: true,
-    sourceHash: computeTextFingerprint(message.mes || ''),
-    updatedAt: Date.now(),
-  };
-  return true;
+  return writePatchedRecord(message, { mem: '' }, tagName, formatText);
 }
 
 export function getChatMeta(host) {

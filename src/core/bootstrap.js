@@ -21,6 +21,7 @@ import {
   updateSettings,
 } from '../settings/data.js';
 import {
+  ensureAllMessageUids,
   getChatMeta,
   syncAllMessageRecords,
   syncMessageRecord,
@@ -46,6 +47,8 @@ export function bootstrap({ host }) {
   let scheduleTimer = null;
   let statusTimer = null;
   let excludeTail = 0;
+  let reconcileGen = 0;
+  let suppressingRenderEvent = false;
   let shell = null;
 
   function getCurrentState(options = {}) {
@@ -143,24 +146,33 @@ export function bootstrap({ host }) {
     }
   }
 
+  function collectMessageIds(opts) {
+    const ids = Array.isArray(opts?.messageIds) ? opts.messageIds.filter(Number.isInteger) : [];
+    if (Number.isInteger(opts?.messageId)) ids.push(opts.messageId);
+    return ids;
+  }
+
   function mergeOptions(a, b) {
-    if (!a) return { ...b };
+    const syncAll = Boolean(a?.syncAll || b.syncAll);
     return {
-      syncAll: Boolean(a.syncAll || b.syncAll),
-      messageId: b.syncAll || a.syncAll ? null : (b.messageId ?? a.messageId ?? null),
-      extractMessageId: b.extractMessageId ?? a.extractMessageId ?? null,
-      syncVisibility: Boolean(a.syncVisibility || b.syncVisibility),
-      rerenderBubbles: Boolean(a.rerenderBubbles || b.rerenderBubbles),
-      checkAuto: Boolean(a.checkAuto || b.checkAuto),
-      checkExtract: Boolean(a.checkExtract || b.checkExtract),
-      persistChat: Boolean(a.persistChat || b.persistChat),
-      refreshUI: Boolean(a.refreshUI || b.refreshUI),
+      syncAll,
+      ensureUids: Boolean(a?.ensureUids || b.ensureUids),
+      messageId: null,
+      messageIds: syncAll ? [] : Array.from(new Set([...collectMessageIds(a), ...collectMessageIds(b)])),
+      extractMessageId: b.extractMessageId ?? a?.extractMessageId ?? null,
+      syncVisibility: Boolean(a?.syncVisibility || b.syncVisibility),
+      rerenderBubbles: Boolean(a?.rerenderBubbles || b.rerenderBubbles),
+      checkAuto: Boolean(a?.checkAuto || b.checkAuto),
+      checkExtract: Boolean(a?.checkExtract || b.checkExtract),
+      persistChat: Boolean(a?.persistChat || b.persistChat),
+      refreshUI: Boolean(a?.refreshUI || b.refreshUI),
     };
   }
 
   async function runReconcile(initialOpts) {
     let opts = initialOpts;
     while (opts) {
+      const gen = reconcileGen;
       settings = loadSettings(host);
       const chat = host.getChat();
       let chatDirty = false;
@@ -168,24 +180,39 @@ export function bootstrap({ host }) {
       const formatMessage = msg => host.getPromptMessageText(msg);
       if (opts.syncAll) {
         chatDirty = syncAllMessageRecords(chat, TAG_NAME, formatMessage);
-      } else if (Number.isInteger(opts.messageId) && chat[opts.messageId]) {
-        chatDirty = syncMessageRecord(chat[opts.messageId], TAG_NAME, formatMessage);
+      } else {
+        if (opts.ensureUids) {
+          chatDirty = ensureAllMessageUids(chat);
+        }
+        for (const id of collectMessageIds(opts)) {
+          if (chat[id] && syncMessageRecord(chat[id], TAG_NAME, formatMessage)) {
+            chatDirty = true;
+          }
+        }
       }
 
       syncRollupRanges(host);
 
       if (opts.syncVisibility) {
         await alignVisibility();
+        if (gen !== reconcileGen) { opts = pendingOptions; pendingOptions = null; continue; }
       }
 
       if (opts.rerenderBubbles) {
-        host.rerenderAiMessages();
+        suppressingRenderEvent = true;
+        try {
+          host.rerenderAiMessages();
+        } finally {
+          suppressingRenderEvent = false;
+        }
       }
 
       await refreshPromptsAndTokens();
+      if (gen !== reconcileGen) { opts = pendingOptions; pendingOptions = null; continue; }
 
       if (chatDirty && opts.persistChat) {
         await host.saveChat();
+        if (gen !== reconcileGen) { opts = pendingOptions; pendingOptions = null; continue; }
       }
 
       if (opts.refreshUI) {
@@ -330,6 +357,8 @@ export function bootstrap({ host }) {
   const ev = host.eventTypes;
 
   host.on(ev.CHAT_CHANGED, () => {
+    reconcileGen += 1;
+    pendingOptions = null;
     excludeTail = 0;
     clearScheduleTimer();
     summaryRunner.cancelAll();
@@ -377,62 +406,38 @@ export function bootstrap({ host }) {
   host.on(ev.GENERATION_ENDED, clearSwipeExclusion);
   host.on(ev.GENERATION_STOPPED, clearSwipeExclusion);
 
+  function scheduleMessageSync(rawId, extra = {}, delay = 30) {
+    const id = typeof rawId === 'number' || (typeof rawId === 'string' && rawId.trim() !== '') ? Number(rawId) : NaN;
+    const hasId = Number.isInteger(id) && id >= 0;
+    scheduleReconcile({
+      syncAll: !hasId,
+      messageId: hasId ? id : null,
+      syncVisibility: true,
+      refreshUI: true,
+      ...extra,
+      ...(extra.checkExtract ? { extractMessageId: hasId ? id : null } : {}),
+    }, delay);
+  }
+
   host.on(ev.MESSAGE_RECEIVED, messageId => {
     excludeTail = 0;
-    const id = Number(messageId);
-    scheduleReconcile({
-      syncAll: !Number.isInteger(id),
-      messageId: Number.isInteger(id) ? id : null,
-      extractMessageId: Number.isInteger(id) ? id : null,
-      syncVisibility: true,
-      checkExtract: true,
-      checkAuto: true,
-      persistChat: true,
-      refreshUI: true,
-    }, 40);
+    scheduleMessageSync(messageId, { checkExtract: true, checkAuto: true, persistChat: true }, 40);
   });
 
   host.on(ev.MESSAGE_SENT, () => {
-    scheduleReconcile({
-      syncAll: true,
-      syncVisibility: true,
-      refreshUI: true,
-    }, 40);
+    scheduleReconcile({ ensureUids: true, syncVisibility: true, refreshUI: true }, 40);
   });
 
   host.on(ev.MESSAGE_SWIPED, messageId => {
-    const id = Number(messageId);
-    scheduleReconcile({
-      syncAll: !Number.isInteger(id),
-      messageId: Number.isInteger(id) ? id : null,
-      extractMessageId: Number.isInteger(id) ? id : null,
-      syncVisibility: true,
-      checkExtract: true,
-      persistChat: true,
-      refreshUI: true,
-    }, 30);
+    scheduleMessageSync(messageId, { checkExtract: true, persistChat: true });
   });
 
   host.on(ev.MESSAGE_SWIPE_DELETED, payload => {
-    const id = Number(payload?.messageId);
-    scheduleReconcile({
-      syncAll: !Number.isInteger(id),
-      messageId: Number.isInteger(id) ? id : null,
-      syncVisibility: true,
-      persistChat: true,
-      refreshUI: true,
-    }, 30);
+    scheduleMessageSync(payload?.messageId, { persistChat: true });
   });
 
   host.on(ev.MESSAGE_EDITED, messageId => {
-    const id = Number(messageId);
-    scheduleReconcile({
-      syncAll: !Number.isInteger(id),
-      messageId: Number.isInteger(id) ? id : null,
-      syncVisibility: true,
-      persistChat: true,
-      refreshUI: true,
-    }, 30);
+    scheduleMessageSync(messageId, { persistChat: true });
   });
 
   host.on(ev.MESSAGE_DELETED, () => {
@@ -441,27 +446,16 @@ export function bootstrap({ host }) {
     extractRunner.cancelAll();
     clearScheduleTimer();
     // Always reconcile synchronously so regenerate builds coreChat against restored visibility and state.
-    return reconcile({
-      syncAll: true,
-      syncVisibility: true,
-      refreshUI: true,
-    });
+    return reconcile({ syncAll: true, syncVisibility: true, refreshUI: true });
   });
 
-  host.on(ev.CHARACTER_MESSAGE_RENDERED, () => {
-    scheduleReconcile({
-      syncAll: true,
-      syncVisibility: true,
-      refreshUI: true,
-    }, 80);
+  host.on(ev.CHARACTER_MESSAGE_RENDERED, messageId => {
+    if (suppressingRenderEvent) return;
+    scheduleMessageSync(messageId, {}, 80);
   });
 
   host.on(ev.USER_MESSAGE_RENDERED, () => {
-    scheduleReconcile({
-      syncAll: false,
-      syncVisibility: true,
-      refreshUI: false,
-    }, 80);
+    scheduleReconcile({ syncAll: false, syncVisibility: true, refreshUI: false }, 80);
   });
 
   host.installPromptTagFilter({

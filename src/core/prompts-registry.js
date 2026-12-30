@@ -2,7 +2,7 @@ import { PROMPT_KEYS, TAG_NAME } from './constants.js';
 import { STORY_TIME_FORMAT } from './time.js';
 
 export const CHAR_EXTRACT_RULE =
-  'char仅记录重要角色。首次登场必须填写；后续仅在固定外貌发生永久改变、补充明确生日时按需输出对应项更新（如char:名|生日:），已记录角色无变化不输出';
+  'char仅记录重要角色，首次登场必须输出，生日不确定时可留空；后续仅在外貌发生永久改变时按需输出对应项更新（如char:名|外貌:），已记录角色无变化不输出';
 
 export const PROMPT_REGISTRY = [
   {

@@ -404,11 +404,7 @@ export function openUpdateDialog({ localVersion, remoteVersion, changelogText, o
       `,
       () => finish(false),
       `
-        <div class="fg-update-meta">
-          <span class="fg-version-num">v${escapeHtml(localVersion)}</span>
-          ${ICONS.arrowRight}
-          <span class="fg-version-num">v${escapeHtml(remoteVersion)}</span>
-        </div>
+        <div class="fg-update-meta"><span class="fg-version-num">v${escapeHtml(localVersion)}</span>${ICONS.arrowRight}<span class="fg-version-num">v${escapeHtml(remoteVersion)}</span></div>
       `,
     );
 

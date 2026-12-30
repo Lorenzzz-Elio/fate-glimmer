@@ -1,4 +1,4 @@
-import { EXT_KEY, SUMMARY_MODES } from '../core/constants.js';
+import { EXT_KEY, SUMMARY_MODES, TAG_NAME } from '../core/constants.js';
 import { deleteMessageDigest, setMessageDigest } from '../state/data.js';
 import { getActiveSlot, getUid } from '../state/logic.js';
 import {
@@ -51,10 +51,7 @@ function renderRollupCard(item, selectedKeys, extracting) {
       <div class="fg-card-row">
         <div class="fg-card-title-group">
           ${renderCheckbox(key, 'rollup', checked)}
-          <button type="button" class="fg-fold-trigger" data-action="toggle-rollup" aria-expanded="${isOpen}">
-            <span class="fg-chevron">${ICONS.chevron}</span>
-            <span class="fg-card-title">第 ${escapeHtml(item.floorRangeLabel)} 层</span>
-          </button>
+          <button type="button" class="fg-fold-trigger" data-action="toggle-rollup" aria-expanded="${isOpen}"><span class="fg-chevron">${ICONS.chevron}</span><span class="fg-card-title">第 ${escapeHtml(item.floorRangeLabel)} 层</span></button>
           <span class="fg-pill">${item.digestCount} 条</span>
           <span class="fg-pill">${modeTag}</span>
         </div>
@@ -161,7 +158,10 @@ export function createMemoryView(api, { onToggleRealm } = {}) {
             </div>
           </div>
         </div>
-        <div class="fg-view-stack" data-fg-memory-content></div>
+        <div class="fg-view-stack" data-fg-memory-content>
+          <div data-fg-batch-slot hidden></div>
+          <div class="fg-list" data-fg-memory-list></div>
+        </div>
       </div>
     `;
 
@@ -235,7 +235,8 @@ export function createMemoryView(api, { onToggleRealm } = {}) {
       } else {
         selectedKeys.delete(key);
       }
-      updateContent(container);
+      input.closest('.fg-card')?.classList.toggle('is-selected', input.checked);
+      renderBatchBar(container);
     });
 
     contentEl?.addEventListener('click', async event => {
@@ -249,7 +250,7 @@ export function createMemoryView(api, { onToggleRealm } = {}) {
         } else {
           currentActiveKeys.forEach(k => selectedKeys.add(k));
         }
-        updateContent(container);
+        syncSelectionUI(container);
         return;
       }
 
@@ -262,12 +263,13 @@ export function createMemoryView(api, { onToggleRealm } = {}) {
 
         const rollupIds = [];
         let chatDirty = false;
+        const formatMessage = msg => api.host.getPromptMessageText(msg);
         for (const k of selectedKeys) {
           if (k.startsWith('r:')) {
             rollupIds.push(k.slice(2));
           } else if (k.startsWith('d:')) {
             const msg = findMessageByUid(k.slice(2));
-            if (msg && deleteMessageDigest(msg)) {
+            if (msg && deleteMessageDigest(msg, TAG_NAME, formatMessage)) {
               chatDirty = true;
             }
           }
@@ -325,6 +327,12 @@ export function createMemoryView(api, { onToggleRealm } = {}) {
         if (!msg) return;
 
         if (action === 'regen-digest') {
+          const confirmed = await openConfirmDialog({
+            title: '重新生成',
+            message: '确认重新生成该楼层摘要？将覆盖当前摘要。',
+            confirmText: '生成',
+          });
+          if (!confirmed) return;
           if (api.extractRunner.regenerate(uid)) {
             render(container);
           }
@@ -336,7 +344,7 @@ export function createMemoryView(api, { onToggleRealm } = {}) {
             mem: slot?.mem || '',
           });
           if (!result) return;
-          setMessageDigest(msg, result.mem, result.time);
+          setMessageDigest(msg, result.mem, result.time, TAG_NAME, m => api.host.getPromptMessageText(m));
           await api.saveChatAndReconcile({ syncVisibility: false, refreshUI: true });
         } else {
           const confirmed = await openConfirmDialog({
@@ -344,7 +352,7 @@ export function createMemoryView(api, { onToggleRealm } = {}) {
             message: '确认删除该楼层摘要？',
           });
           if (!confirmed) return;
-          deleteMessageDigest(msg);
+          deleteMessageDigest(msg, TAG_NAME, m => api.host.getPromptMessageText(m));
           selectedKeys.delete(`d:${uid}`);
           await api.saveChatAndReconcile({ syncVisibility: false, refreshUI: true });
         }
@@ -352,9 +360,42 @@ export function createMemoryView(api, { onToggleRealm } = {}) {
     });
   }
 
+  function renderBatchBar(container) {
+    const batchSlot = container.querySelector('[data-fg-batch-slot]');
+    if (!batchSlot) return;
+    if (selectedKeys.size === 0) {
+      batchSlot.hidden = true;
+      batchSlot.innerHTML = '';
+      return;
+    }
+    const allSelected = currentActiveKeys.size > 0 && selectedKeys.size === currentActiveKeys.size;
+    batchSlot.hidden = false;
+    batchSlot.innerHTML = `
+      <div class="fg-batch-bar">
+        <span class="fg-meta">已选 ${selectedKeys.size} 项</span>
+        <div class="fg-row-actions">
+          <button type="button" class="fg-icon-btn" data-action="toggle-all" aria-label="${allSelected ? '取消全选' : '全选'}" title="${allSelected ? '取消全选' : '全选'}">${allSelected ? ICONS.deselectAll : ICONS.selectAll}</button>
+          <button type="button" class="fg-icon-btn" data-action="batch-delete" aria-label="删除" title="删除">${ICONS.trash}</button>
+        </div>
+      </div>
+    `;
+  }
+
+  function syncSelectionUI(container) {
+    const listEl = container.querySelector('[data-fg-memory-list]');
+    if (listEl) {
+      listEl.querySelectorAll('[data-select-key]').forEach(input => {
+        const checked = selectedKeys.has(input.getAttribute('data-select-key'));
+        if (input.checked !== checked) input.checked = checked;
+        input.closest('.fg-card')?.classList.toggle('is-selected', checked);
+      });
+    }
+    renderBatchBar(container);
+  }
+
   function updateContent(container) {
-    const contentEl = container.querySelector('[data-fg-memory-content]');
-    if (!contentEl) return;
+    const listEl = container.querySelector('[data-fg-memory-list]');
+    if (!listEl) return;
 
     const chat = api.host.getChat();
     currentRollups = getRollups(api.host);
@@ -385,21 +426,8 @@ export function createMemoryView(api, { onToggleRealm } = {}) {
         </div>
       `);
 
-    const allSelected = activeKeys.size > 0 && selectedKeys.size === activeKeys.size;
-
-    contentEl.innerHTML = `
-      ${selectedKeys.size > 0 ? `
-        <div class="fg-batch-bar">
-          <span class="fg-meta">已选 ${selectedKeys.size} 项</span>
-          <div class="fg-row-actions">
-            <button type="button" class="fg-icon-btn" data-action="toggle-all" aria-label="${allSelected ? '取消全选' : '全选'}" title="${allSelected ? '取消全选' : '全选'}">${allSelected ? ICONS.deselectAll : ICONS.selectAll}</button>
-            <button type="button" class="fg-icon-btn" data-action="batch-delete" aria-label="删除" title="删除">${ICONS.trash}</button>
-          </div>
-        </div>
-      ` : ''}
-
-      <div class="fg-list">${listHtml}</div>
-    `;
+    listEl.innerHTML = listHtml;
+    renderBatchBar(container);
   }
 
   function render(container, { animateRealmFrom = null } = {}) {

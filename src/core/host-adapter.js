@@ -153,7 +153,7 @@ export function createHostAdapter() {
       return true;
     },
 
-    // Strip the record element during ST's own DOMPurify pass (before mount & before JS-Slash-Runner runs).
+    // Strip the record element during ST's own DOMPurify pass before message mount.
     installTagFilter({ tagName, shouldHide }) {
       if (tagHookInstalled) return false;
       const purify = getDomPurify();
@@ -182,7 +182,7 @@ export function createHostAdapter() {
       return true;
     },
 
-    // Only invoked when the user explicitly toggles tag hiding so live JS-Slash-Runner iframes stay untouched otherwise.
+    // Only invoked when the user explicitly toggles tag hiding so live message DOM/iframes stay untouched otherwise.
     rerenderAiMessages() {
       const c = ctx();
       const nodes = document.querySelectorAll('.mes[mesid]');

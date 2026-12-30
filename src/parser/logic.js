@@ -57,6 +57,92 @@ export function upsertRecordBlock(text, rawRecord, tagName = TAG_NAME) {
   return base ? `${base}\n\n${cleanRecord}` : cleanRecord;
 }
 
+function patchRecordInner(inner, { mem, time }) {
+  const hasTimeUpdate = time !== undefined;
+  const hasMemUpdate = mem !== undefined;
+  const nextTime = hasTimeUpdate ? normalizeStoryTime(time) : '';
+  const nextMem = hasMemUpdate ? String(mem ?? '').trim() : '';
+
+  const keptLines = [];
+  let activeField = null;
+  const lines = String(inner || '').replace(/\r\n?/g, '\n').split('\n');
+
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) continue;
+
+    const directive = parseLineDirective(trimmed);
+    if (directive) {
+      activeField = directive.key === '-clue' ? null : directive.key;
+      if (directive.key === 'time' && hasTimeUpdate) continue;
+      if (directive.key === 'mem' && hasMemUpdate) continue;
+      keptLines.push(trimmed);
+      continue;
+    }
+
+    if (activeField === 'time' && hasTimeUpdate) continue;
+    if (activeField === 'mem' && hasMemUpdate) continue;
+    keptLines.push(trimmed);
+  }
+
+  const output = [];
+  if (hasTimeUpdate && nextTime) {
+    output.push(`time:${nextTime}`);
+  }
+  output.push(...keptLines);
+  if (hasMemUpdate && nextMem) {
+    output.push(`mem:${nextMem}`);
+  }
+  return output.join('\n');
+}
+
+function removeSliceCleanly(text, start, end) {
+  const before = text.slice(0, start);
+  const after = text.slice(end);
+  if (!before.trim()) return after.replace(/^\s+/, '');
+  if (!after.trim()) return before.trimEnd();
+  return `${before.trimEnd()}\n\n${after.replace(/^\s+/, '')}`;
+}
+
+export function patchRecordBlock(text, patch = {}, tagName = TAG_NAME, options = {}) {
+  const source = typeof text === 'string' ? text : '';
+  const { targetRaw = undefined } = options;
+
+  let block = null;
+  if (targetRaw !== undefined) {
+    if (typeof targetRaw === 'string' && targetRaw) {
+      const blocks = extractAllRecordBlocks(source, tagName);
+      for (let i = blocks.length - 1; i >= 0; i--) {
+        if (blocks[i].raw === targetRaw) {
+          block = blocks[i];
+          break;
+        }
+      }
+      if (!block && blocks.length > 0) {
+        block = blocks[blocks.length - 1];
+      }
+    }
+  } else {
+    block = extractLastRecordBlock(source, tagName);
+  }
+
+  const nextInner = patchRecordInner(block ? block.inner : '', patch);
+  if (!nextInner) {
+    return block ? removeSliceCleanly(source, block.index, block.end) : source;
+  }
+
+  if (block) {
+    const openEnd = block.raw.indexOf('>');
+    const openTag = openEnd >= 0 ? block.raw.slice(0, openEnd + 1) : `<${tagName}>`;
+    const replacement = `${openTag}\n${nextInner}\n</${tagName}>`;
+    return `${source.slice(0, block.index)}${replacement}${source.slice(block.end)}`;
+  }
+
+  const appended = `<${tagName}>\n${nextInner}\n</${tagName}>`;
+  const base = source.trimEnd();
+  return base ? `${base}\n\n${appended}` : appended;
+}
+
 const EMPTY_FIELD_RE = /^(?:无|未知|不详|暂无|略|-+|—+|none|null|n\/a)$/i;
 const CHAR_APPEARANCE_KEY_RE = /^外貌\s*[:：=]\s*(.*)$/;
 const CHAR_BIRTHDAY_KEY_RE = /^生日\s*[:：=]\s*(.*)$/;

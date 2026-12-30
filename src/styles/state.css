@@ -49,7 +49,7 @@
   align-items: center;
   pointer-events: none;
   user-select: none;
-  font-family: 'Baskerville', 'Palatino Linotype', 'Book Antiqua', 'Constantia', Georgia, var(--fg-serif);
+  font-family: 'Baskerville', 'Palatino Linotype', 'Book Antiqua', 'Constantia', Georgia, serif;
   font-style: italic;
   font-weight: 400;
   letter-spacing: 0.06em;
@@ -92,7 +92,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-family: 'FG Cormorant Digits', 'Garamond', 'Baskerville', 'Palatino Linotype', 'Book Antiqua', 'Constantia', Georgia, var(--fg-serif);
+  font-family: 'FG Cormorant Digits', 'Garamond', 'Baskerville', 'Palatino Linotype', 'Book Antiqua', 'Constantia', Georgia, serif;
   font-style: italic;
   filter:
     drop-shadow(-0.75px -0.85px 0 var(--fg-num-hi))
@@ -113,7 +113,7 @@
   grid-column: 1;
   grid-row: 1;
   justify-self: start;
-  font-size: 0.92em;
+  font-size: 0.88em;
   font-weight: 500;
   font-variant-numeric: lining-nums tabular-nums;
   letter-spacing: 0.24em;
@@ -151,7 +151,7 @@
   grid-row: 2;
   display: inline-flex;
   align-items: baseline;
-  font-size: clamp(1.86em, 4.6vw, 2.48em);
+  font-size: clamp(1.76em, 4.3vw, 2.32em);
   font-weight: 500;
   font-variant-numeric: lining-nums tabular-nums;
   line-height: 0.96;
@@ -172,7 +172,7 @@
   grid-row: 2;
   align-self: end;
   padding-bottom: 0.14em;
-  font-size: clamp(1.16em, 2.7vw, 1.42em);
+  font-size: clamp(1.1em, 2.55vw, 1.34em);
   font-weight: 500;
   font-variant-numeric: lining-nums tabular-nums;
   letter-spacing: 0.1em;
@@ -183,7 +183,7 @@
 
 .fg-time-text {
   padding-left: 0.12em;
-  font-size: clamp(1.42em, 3.4vw, 1.8em);
+  font-size: clamp(1.36em, 3.2vw, 1.7em);
   font-weight: 500;
   letter-spacing: 0.12em;
 }

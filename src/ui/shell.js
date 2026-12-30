@@ -251,10 +251,7 @@ export function createShell(api) {
             </span>
             ${TABS.map(
               tab => `
-              <button type="button" class="fg-tab" role="tab" data-tab="${tab.id}">
-                <span class="fg-btn-icon">${tab.icon}</span>
-                <span class="fg-btn-label">${tab.label}</span>
-              </button>
+              <button type="button" class="fg-tab" role="tab" data-tab="${tab.id}"><span class="fg-btn-icon">${tab.icon}</span><span class="fg-btn-label">${tab.label}</span></button>
             `,
             ).join('')}
           </nav>
@@ -351,7 +348,7 @@ export function createShell(api) {
 
     const item = document.createElement('div');
     item.id = 'fg-extensions-menu-btn';
-    item.className = 'list-group-item flex-container flexGap5 fg-menu-entry';
+    item.className = 'fg-menu-entry';
     item.setAttribute('role', 'button');
     item.setAttribute('tabindex', '0');
     item.innerHTML = `<span class="fg-menu-icon">${ICONS.glimmer}</span><span class="fg-menu-text">${escapeHtml(EXT_NAME)}</span>`;

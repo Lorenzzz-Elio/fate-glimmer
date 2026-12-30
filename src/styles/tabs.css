@@ -51,7 +51,7 @@
 .fg-tab-indicator-num {
   grid-area: 1 / 1;
   padding-left: 0.08em;
-  font-family: 'Baskerville', 'Palatino Linotype', 'Book Antiqua', Georgia, var(--fg-serif);
+  font-family: 'Baskerville', 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
   font-style: italic;
   font-weight: 600;
   line-height: 1;
@@ -82,39 +82,38 @@
 }
 
 .fg-tab {
+  --fg-tab-h: 36px;
+  --fg-tab-pad-b: 4px;
   position: relative;
   z-index: 1;
   appearance: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.46em;
-  height: 36px;
-  padding: 0 12px 4px;
+  display: block;
+  height: var(--fg-tab-h);
+  padding: 0 12px var(--fg-tab-pad-b);
   border: 0;
   border-radius: 0;
   background: transparent;
   color: var(--fg-muted);
-  font-family: var(--fg-serif);
+  font-family: inherit;
   font-size: 0.86em;
   font-weight: 500;
-  line-height: 1;
+  line-height: calc(var(--fg-tab-h) - var(--fg-tab-pad-b));
   letter-spacing: 0.16em;
+  text-align: center;
   white-space: nowrap;
   cursor: pointer;
   transition: color 0.48s var(--fg-ease);
 }
 
-/* Delicate vertical hairline aligned to the icon + label row */
+/* Delicate vertical hairline centered on the icon + label row (above the bottom padding) */
 .fg-tab + .fg-tab::before {
   content: '';
   position: absolute;
-  top: 50%;
-  left: 0;
+  inset: 0 auto var(--fg-tab-pad-b) 0;
   width: 1px;
-  height: 13px;
+  height: 14px;
+  margin-block: auto;
   background: linear-gradient(180deg, transparent 0%, var(--fg-line) 50%, transparent 100%);
-  transform: translateY(calc(-50% - 2px));
   opacity: 0.85;
   pointer-events: none;
 }
@@ -135,6 +134,7 @@
 .fg-tab .fg-btn-icon {
   width: 14px;
   height: 14px;
+  margin-right: 0.46em;
   opacity: 0.68;
   transition: opacity 0.48s var(--fg-ease), color 0.48s var(--fg-ease);
 }
@@ -158,11 +158,13 @@
   }
 
   .fg-tab {
-    height: 35px;
-    gap: 0.38em;
-    padding: 0 8px 4px;
+    padding-inline: 8px;
     font-size: 0.82em;
     letter-spacing: 0.14em;
+  }
+
+  .fg-tab .fg-btn-icon {
+    margin-right: 0.38em;
   }
 
   .fg-tab .fg-btn-label {
@@ -172,7 +174,8 @@
 
 @media (max-height: 540px) {
   .fg-tab {
-    height: 33px;
-    padding: 0 10px 3px;
+    --fg-tab-h: 33px;
+    --fg-tab-pad-b: 3px;
+    padding-inline: 10px;
   }
 }

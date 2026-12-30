@@ -10,8 +10,6 @@
 /* 一刻命运粼粼 - scoped design tokens (zero hardcoded palette, derived from synced host anchors) */
 .fg-overlay,
 .fg-dialog-backdrop {
-  --fg-font: var(--mainFontFamily, inherit);
-  --fg-serif: 'Songti SC', 'Noto Serif SC', 'Source Han Serif SC', 'STSong', 'FangSong', 'Baskerville', Georgia, serif;
   --fg-size: var(--mainFontSize, 15px);
   --fg-text: var(--SmartThemeBodyColor, currentColor);
   --fg-muted: color-mix(in srgb, var(--fg-text) 56%, transparent);
@@ -84,7 +82,8 @@
   --fg-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --fg-water-ease: cubic-bezier(0.16, 0.84, 0.32, 1);
 
-  font-family: var(--fg-font);
+  /* 字体完全跟随宿主 body，不再自带字体栈，保证各设备一致 */
+  font-family: inherit;
   font-size: var(--fg-size);
   color: var(--fg-text);
   box-sizing: border-box;
@@ -127,34 +126,30 @@
 .fg-overlay button,
 .fg-dialog-backdrop button {
   margin: 0;
+  font-family: inherit;
   text-shadow: none;
 }
 
-/* Override SillyTavern's #extensionsMenu > div align-items: baseline specificity */
+/* Override SillyTavern's #extensionsMenu > div flex/baseline rule with shared inline-baseline contract */
 #extensionsMenu > #fg-extensions-menu-btn {
-  display: flex;
-  align-items: center;
-  column-gap: 10px;
+  display: block;
+  line-height: 20px;
+  white-space: nowrap;
 }
 
 #extensionsMenu > #fg-extensions-menu-btn .fg-menu-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.18em;
-  height: 1.18em;
+  display: inline-block;
+  width: 20px;
+  height: 18px;
+  margin-right: 10px;
   line-height: 0;
-  flex: 0 0 auto;
+  text-align: center;
+  vertical-align: baseline;
+  translate: 0 calc(50% - 0.5cap);
 }
 
 #extensionsMenu > #fg-extensions-menu-btn .fg-menu-icon .fg-icon {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-#extensionsMenu > #fg-extensions-menu-btn .fg-menu-text {
-  display: inline-flex;
-  align-items: center;
-  line-height: 1.2;
+  display: inline-block;
+  width: 18px;
+  height: 18px;
 }

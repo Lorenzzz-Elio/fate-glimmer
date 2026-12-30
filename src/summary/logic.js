@@ -257,7 +257,6 @@ export function buildTimelineViewItems(chat, rollups, query = '') {
       floor: i,
       time: slot.time,
       mem: slot.mem,
-      memEdited: slot.memEdited,
     });
   }
 

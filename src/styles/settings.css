@@ -29,28 +29,30 @@
 }
 
 .fg-group-head {
-  display: flex;
-  align-items: center;
-  gap: 7px;
+  display: block;
   padding: 9px 13px;
   border-bottom: 1px solid var(--fg-line-soft);
   background: linear-gradient(90deg, var(--fg-brass-soft) 0%, transparent 68%);
-  font-family: var(--fg-serif);
+  font-family: inherit;
   font-size: 0.8em;
   font-weight: 500;
   letter-spacing: 0.08em;
-  line-height: 1;
+  line-height: 1.2;
+  white-space: nowrap;
   color: var(--fg-subtle);
 }
 
 .fg-group-head::before {
   content: '';
+  display: inline-block;
   width: 4px;
   height: 4px;
+  margin-right: 7px;
   background: var(--fg-brass);
   opacity: 0.78;
+  vertical-align: baseline;
+  translate: 0 calc(50% - 0.5cap);
   transform: rotate(45deg);
-  flex: 0 0 auto;
 }
 
 .fg-setting-row {
@@ -164,8 +166,7 @@
   font-family: inherit;
   font-size: 0.8em;
   font-weight: 500;
-  line-height: normal;
-  text-box: trim-both cap alphabetic;
+  line-height: 1;
   white-space: nowrap;
   cursor: pointer;
   transition: background 0.18s var(--fg-ease), border-color 0.18s var(--fg-ease), color 0.18s var(--fg-ease);
@@ -317,11 +318,10 @@
 .fg-dialog-title {
   display: inline-flex;
   align-items: center;
-  font-family: var(--fg-serif);
+  font-family: inherit;
   font-size: 0.96em;
   font-weight: 500;
-  line-height: normal;
-  text-box: trim-both cap alphabetic;
+  line-height: 1;
   letter-spacing: 0.08em;
 }
 
@@ -367,7 +367,7 @@
 
 .fg-version-info {
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
   min-width: 0;
 }
@@ -375,14 +375,14 @@
 .fg-version-num {
   font-size: 0.9em;
   font-variant-numeric: tabular-nums;
-  line-height: 1;
+  line-height: 1.25;
   color: var(--fg-muted);
   white-space: nowrap;
 }
 
 .fg-version-status {
   font-size: 0.88em;
-  line-height: 1;
+  line-height: 1.25;
   color: var(--fg-subtle);
   white-space: nowrap;
   overflow: hidden;
@@ -399,21 +399,21 @@
 }
 
 .fg-update-meta {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  display: inline-block;
+  font-size: 0.84em;
+  line-height: 1.2;
+  white-space: nowrap;
   color: var(--fg-muted);
 }
 
 .fg-update-meta .fg-version-num {
-  font-size: 0.84em;
-  line-height: normal;
-  text-box: trim-both cap alphabetic;
+  font-size: inherit;
 }
 
-.fg-update-meta .fg-icon {
+.fg-update-meta > .fg-icon {
   width: 12px;
   height: 12px;
+  margin: 0 5px;
 }
 
 .fg-update-log {

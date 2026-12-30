@@ -79,8 +79,8 @@ export function buildBatchExtractPrompt({ targetFloors = [], itemsText = '', cha
     `1.只为下列楼层编号输出，每个编号恰好输出一个 <${TAG_NAME} floor="编号"> 块：${floorList}`,
     `2.time必须使用 ${STORY_TIME_FORMAT} 格式，禁止模糊表达；按楼层顺序自然推进，若文中出现“已知时间”标记，须与其前后衔接保持连续。`,
     `3.${CHAR_EXTRACT_RULE}`,
-    '4.clue保持高门槛，只记录明显影响主线或核心关系的伏笔；无变化项省略，更新或回收时复用原伏笔名。',
-    '5.mem只写该层已发生的事实，约100字，单段表达，不堆砌修辞，不推测心理与后续。',
+    '4.clue保持高门槛，仅记录明显影响主线或关系的伏笔，同一伏笔进展/回收删除时复用原伏笔名重新输出即可更新',
+    '5.mem只写该层已发生事实，约100字，不堆砌修辞，不推测心理与后续。',
   ];
 
   if (Array.isArray(characters) && characters.length > 0) {
