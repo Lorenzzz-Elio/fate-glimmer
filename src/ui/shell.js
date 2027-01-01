@@ -68,6 +68,15 @@ export function createShell(api) {
   let settleTimer = null;
   let unbindViewport = null;
 
+  function triggerAnimation(el, cls) {
+    if (!el) return;
+    if (el.classList.contains(cls)) {
+      el.classList.remove(cls);
+      void el.offsetWidth;
+    }
+    el.classList.add(cls);
+  }
+
   function toggleMemoryRealm() {
     const prev = memorySubView;
     memorySubView = prev === 'characters' ? 'timeline' : 'characters';
@@ -90,7 +99,9 @@ export function createShell(api) {
     if (settleTimer) clearTimeout(settleTimer);
     settleTimer = setTimeout(() => {
       panel?.querySelectorAll('.is-leaving').forEach(node => node.remove());
-      panel?.querySelectorAll('.is-entering').forEach(node => node.classList.remove('is-entering'));
+      panel?.querySelectorAll('.is-entering, .fg-stagger').forEach(node => {
+        node.classList.remove('is-entering', 'fg-stagger');
+      });
       mastheadEl?.classList.remove('is-rippling');
       settleTimer = null;
     }, TRANSITION_SETTLE_MS);
@@ -144,12 +155,7 @@ export function createShell(api) {
       return;
     }
 
-    if (mastheadEl) {
-      mastheadEl.classList.remove('is-rippling');
-      void mastheadEl.offsetWidth;
-      mastheadEl.classList.add('is-rippling');
-    }
-
+    triggerAnimation(mastheadEl, 'is-rippling');
     scheduleTransitionCleanup();
   }
 
@@ -178,10 +184,6 @@ export function createShell(api) {
     if (!bodyEl) return;
     const animateRealmFrom = pendingRealmFrom;
     pendingRealmFrom = null;
-    if (animate) {
-      bodyEl.classList.remove('is-entered');
-      void bodyEl.offsetWidth;
-    }
     if (activeTab === 'state') {
       renderStateView(bodyEl, api);
     } else if (activeTab === 'memory') {
@@ -195,9 +197,8 @@ export function createShell(api) {
     }
     if (animate) {
       animateBodyItems();
-      requestAnimationFrame(() => bodyEl.classList.add('is-entered'));
-    } else {
-      bodyEl.classList.add('is-entered');
+      triggerAnimation(bodyEl, 'is-entering');
+      scheduleTransitionCleanup();
     }
   }
 
@@ -258,7 +259,7 @@ export function createShell(api) {
         </header>
 
         <div class="fg-status-bar" data-fg-status aria-live="polite"></div>
-        <main class="fg-body is-entered" data-fg-body></main>
+        <main class="fg-body" data-fg-body></main>
 
         <footer class="fg-footer">
           <span class="fg-footer-breakdown" data-fg-token-breakdown>记忆 0 · 状态 0</span>

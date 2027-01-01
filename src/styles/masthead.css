@@ -51,6 +51,7 @@
 }
 
 .fg-masthead-title-row {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -124,10 +125,9 @@
   100% { opacity: 0; transform: translateX(44%) scaleX(0.9); }
 }
 
-/* Title stage width follows --fg-title-chars so flanking rules glide smoothly instead of snapping on DOM cleanup */
+/* Stage transitions width to glide flanking rules, kept static so .fg-title-layer anchors to the fixed row center without subpixel jitter */
 .fg-masthead-title-stage {
   --fg-title-track: 0.24em;
-  position: relative;
   height: 1.16em;
   width: calc(var(--fg-title-chars, 5) * (1em + var(--fg-title-track)) + var(--fg-title-track));
   font-size: 1.94em;

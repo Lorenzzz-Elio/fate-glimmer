@@ -5,6 +5,7 @@ import './styles/tabs.css';
 import './styles/clock.css';
 import './styles/controls.css';
 import './styles/views.css';
+import './styles/memory.css';
 import './styles/state.css';
 import './styles/settings.css';
 

@@ -1,11 +1,11 @@
 import { EXT_KEY, SCHEMA_VERSION, TAG_NAME } from '../core/constants.js';
 import { normalizeBirthday, normalizeStoryTime } from '../core/time.js';
-import { extractLastRecordBlock, parseRecord, patchRecordBlock, upsertRecordBlock } from '../parser/logic.js';
+import { extractLastRecordBlock, patchRecordBlock, upsertRecordBlock } from '../parser/logic.js';
 import {
   buildSlotFromMessage,
   computeTextFingerprint,
+  getActiveSlot,
   getSwipeId,
-  getUid,
   normalizeSlot,
 } from './logic.js';
 
@@ -127,17 +127,7 @@ function commitMessageRecordText(message, nextText, tagName = TAG_NAME, formatTe
     message.swipes[swipeIndex] = nextText;
   }
   const effectiveText = typeof formatText === 'function' ? formatText(message) : nextText;
-  const parsed = parseRecord(effectiveText, tagName);
-  container.swipes[swipeKey] = {
-    time: parsed.time,
-    chars: parsed.chars,
-    clues: parsed.clues,
-    mem: parsed.mem,
-    raw: parsed.raw,
-    hasRecord: parsed.hasRecord,
-    sourceHash: computeTextFingerprint(nextText),
-    updatedAt: Date.now(),
-  };
+  container.swipes[swipeKey] = buildSlotFromMessage(message, tagName, effectiveText);
   return true;
 }
 
@@ -149,6 +139,9 @@ function writePatchedRecord(message, patch, tagName = TAG_NAME, formatText = nul
     patchOptions = { targetRaw: promptBlock ? promptBlock.raw : '' };
   }
   const nextText = patchRecordBlock(rawText, patch, tagName, patchOptions);
+  if (nextText === rawText && getActiveSlot(message, EXT_KEY)?.sourceHash === computeTextFingerprint(rawText)) {
+    return false;
+  }
   return commitMessageRecordText(message, nextText, tagName, formatText);
 }
 
@@ -168,12 +161,7 @@ export function applyGeneratedRecord(message, rawRecord, tagName = TAG_NAME, for
 }
 
 export function deleteMessageDigest(message, tagName = TAG_NAME, formatText = null) {
-  if (!message || message.is_user) return false;
-  const container = message?.extra?.[EXT_KEY];
-  if (!container?.swipes) return false;
-  const swipeKey = getSwipeId(message);
-  const existing = normalizeSlot(container.swipes[swipeKey]);
-  if (!existing) return false;
+  if (!message || message.is_user || !getActiveSlot(message, EXT_KEY)) return false;
   return writePatchedRecord(message, { mem: '' }, tagName, formatText);
 }
 
@@ -183,21 +171,11 @@ export function getChatMeta(host) {
   if (!meta[EXT_KEY] || typeof meta[EXT_KEY] !== 'object') {
     meta[EXT_KEY] = {
       version: SCHEMA_VERSION,
-      manualState: { timeOverride: null, charOverrides: {}, clueOverrides: {} },
       rollups: [],
       hiddenByPluginUids: [],
     };
   }
   const bucket = meta[EXT_KEY];
-  if (!bucket.manualState || typeof bucket.manualState !== 'object') {
-    bucket.manualState = { timeOverride: null, charOverrides: {}, clueOverrides: {} };
-  }
-  if (!bucket.manualState.charOverrides || typeof bucket.manualState.charOverrides !== 'object') {
-    bucket.manualState.charOverrides = {};
-  }
-  if (!bucket.manualState.clueOverrides || typeof bucket.manualState.clueOverrides !== 'object') {
-    bucket.manualState.clueOverrides = {};
-  }
   if (!Array.isArray(bucket.rollups)) {
     bucket.rollups = [];
   }
@@ -207,77 +185,205 @@ export function getChatMeta(host) {
   return bucket;
 }
 
-export function setManualTime(host, timeValue) {
-  const meta = getChatMeta(host);
-  if (!meta) return;
-  const trimmed = normalizeStoryTime(timeValue);
-  meta.manualState.timeOverride = trimmed || null;
-  host.saveMetadata();
+function getFormatText(host) {
+  return typeof host?.getPromptMessageText === 'function'
+    ? msg => host.getPromptMessageText(msg)
+    : null;
 }
 
-export function upsertManualClue(host, { name, detail, direction }, previousName = '') {
-  const meta = getChatMeta(host);
-  if (!meta) return;
-  const trimmedName = String(name || '').trim();
-  if (!trimmedName) return;
-  if (previousName && previousName !== trimmedName) {
-    meta.manualState.clueOverrides[previousName] = { name: previousName, deleted: true };
-  }
-  meta.manualState.clueOverrides[trimmedName] = {
-    name: trimmedName,
-    detail: String(detail || '').trim(),
-    direction: String(direction || '').trim(),
-    deleted: false,
-  };
-  host.saveMetadata();
-}
-
-export function removeManualClue(host, name) {
-  const meta = getChatMeta(host);
-  if (!meta) return;
-  const trimmedName = String(name || '').trim();
-  if (!trimmedName) return;
-  meta.manualState.clueOverrides[trimmedName] = { name: trimmedName, deleted: true };
-  host.saveMetadata();
-}
-
-function getLastAiAnchor(chat) {
-  if (!Array.isArray(chat)) return { afterUid: '', afterFloor: -1 };
+function findLastAiIndex(chat) {
+  if (!Array.isArray(chat)) return -1;
   for (let i = chat.length - 1; i >= 0; i--) {
+    if (chat[i] && !chat[i].is_user) return i;
+  }
+  return -1;
+}
+
+function forEachAiSlot(chat, visitor) {
+  if (!Array.isArray(chat)) return;
+  for (let i = 0; i < chat.length; i++) {
     const msg = chat[i];
     if (!msg || msg.is_user) continue;
-    const uid = getUid(msg);
-    if (uid) return { afterUid: uid, afterFloor: i };
+    const slot = getActiveSlot(msg, EXT_KEY);
+    if (slot) visitor(slot, msg, i);
   }
-  return { afterUid: '', afterFloor: -1 };
 }
 
-export function upsertManualCharacter(host, { name, appearance, birthday }, previousName = '') {
-  const meta = getChatMeta(host);
-  if (!meta) return;
-  const trimmedName = String(name || '').trim();
-  if (!trimmedName) return;
+function removeByName(host, field, name) {
+  const target = String(name || '').trim();
+  if (!target) return false;
+  const formatText = getFormatText(host);
+  let dirty = false;
+  forEachAiSlot(host.getChat?.(), (slot, msg) => {
+    if (!slot[field].some(item => item.name === target)) return;
+    if (writePatchedRecord(msg, { [field]: list => list.filter(item => item.name !== target) }, TAG_NAME, formatText)) {
+      dirty = true;
+    }
+  });
+  return dirty;
+}
+
+export function setLatestTime(host, timeValue) {
+  const chat = host.getChat?.();
+  const lastIdx = findLastAiIndex(chat);
+  if (lastIdx < 0) return false;
+  return writePatchedRecord(
+    chat[lastIdx],
+    { time: normalizeStoryTime(timeValue) },
+    TAG_NAME,
+    getFormatText(host),
+  );
+}
+
+export function upsertClue(host, { name, detail, direction }, previousName = '') {
+  const chat = host.getChat?.();
+  const nextName = String(name || '').trim();
+  if (!Array.isArray(chat) || !nextName) return false;
   const prevName = String(previousName || '').trim();
-  const anchor = getLastAiAnchor(host.getChat?.());
-  if (prevName && prevName !== trimmedName) {
-    meta.manualState.charOverrides[prevName] = { name: prevName, deleted: true, ...anchor };
+  const nextDetail = String(detail || '').trim();
+  const nextDirection = String(direction || '').trim();
+  const matchNames = new Set([nextName, ...(prevName ? [prevName] : [])]);
+  const formatText = getFormatText(host);
+
+  const matching = [];
+  let lastUpsertFloor = -1;
+  let lastOp = null;
+
+  forEachAiSlot(chat, (slot, msg, idx) => {
+    let matched = false;
+    for (const clue of slot.clues) {
+      if (!matchNames.has(clue.name)) continue;
+      matched = true;
+      lastOp = clue.op;
+      if (clue.op !== 'remove') lastUpsertFloor = idx;
+    }
+    if (matched) matching.push({ idx, msg, slot });
+  });
+
+  if (lastOp === 'upsert' && lastUpsertFloor >= 0) {
+    let dirty = false;
+    for (const { idx, msg, slot } of matching) {
+      let replacedOnTarget = false;
+      const nextClues = [];
+      for (const clue of slot.clues) {
+        if (!matchNames.has(clue.name)) {
+          nextClues.push(clue);
+          continue;
+        }
+        if (idx === lastUpsertFloor && clue.op !== 'remove') {
+          if (!replacedOnTarget) {
+            nextClues.push({ op: 'upsert', name: nextName, detail: nextDetail, direction: nextDirection });
+            replacedOnTarget = true;
+          }
+          continue;
+        }
+        nextClues.push({ ...clue, name: nextName });
+      }
+      if (!sameClues(slot.clues, nextClues) && writePatchedRecord(msg, { clues: nextClues }, TAG_NAME, formatText)) {
+        dirty = true;
+      }
+    }
+    return dirty;
   }
-  meta.manualState.charOverrides[trimmedName] = {
-    name: trimmedName,
-    appearance: String(appearance || '').trim(),
-    birthday: normalizeBirthday(birthday),
-    deleted: false,
-    ...anchor,
-  };
-  host.saveMetadata();
+
+  const lastIdx = findLastAiIndex(chat);
+  if (lastIdx < 0) return false;
+  return writePatchedRecord(
+    chat[lastIdx],
+    {
+      clues: existing => [
+        ...existing.filter(c => !matchNames.has(c.name)),
+        { op: 'upsert', name: nextName, detail: nextDetail, direction: nextDirection },
+      ],
+    },
+    TAG_NAME,
+    formatText,
+  );
 }
 
-export function removeManualCharacter(host, name) {
-  const meta = getChatMeta(host);
-  if (!meta) return;
-  const trimmedName = String(name || '').trim();
-  if (!trimmedName) return;
-  const anchor = getLastAiAnchor(host.getChat?.());
-  meta.manualState.charOverrides[trimmedName] = { name: trimmedName, deleted: true, ...anchor };
-  host.saveMetadata();
+export function removeClue(host, name) {
+  return removeByName(host, 'clues', name);
+}
+
+export function upsertCharacter(host, { name, appearance, birthday }, previousName = '') {
+  const chat = host.getChat?.();
+  const nextName = String(name || '').trim();
+  if (!Array.isArray(chat) || !nextName) return false;
+  const prevName = String(previousName || '').trim();
+  const nextAppearance = String(appearance || '').trim();
+  const nextBirthday = normalizeBirthday(birthday);
+  const matchNames = new Set([nextName, ...(prevName ? [prevName] : [])]);
+  const formatText = getFormatText(host);
+
+  const matching = [];
+  let lastAppFloor = -1;
+  let lastBirthFloor = -1;
+
+  forEachAiSlot(chat, (slot, msg, idx) => {
+    let matched = false;
+    for (const entry of slot.chars) {
+      if (!matchNames.has(entry.name)) continue;
+      matched = true;
+      if (entry.appearance) lastAppFloor = idx;
+      if (entry.birthday) lastBirthFloor = idx;
+    }
+    if (matched) matching.push({ idx, msg, slot });
+  });
+
+  if (matching.length > 0) {
+    const latestFloor = matching[matching.length - 1].idx;
+    const targetAppFloor = lastAppFloor >= 0 ? lastAppFloor : latestFloor;
+    const targetBirthFloor = lastBirthFloor >= 0 ? lastBirthFloor : latestFloor;
+    let dirty = false;
+
+    for (const { idx, msg, slot } of matching) {
+      let existingApp = '';
+      let existingBirth = '';
+      for (const entry of slot.chars) {
+        if (!matchNames.has(entry.name)) continue;
+        if (entry.appearance) existingApp = entry.appearance;
+        if (entry.birthday) existingBirth = entry.birthday;
+      }
+
+      const floorApp = !nextAppearance ? '' : (idx === targetAppFloor ? nextAppearance : existingApp);
+      const floorBirth = !nextBirthday ? '' : (idx === targetBirthFloor ? nextBirthday : existingBirth);
+
+      let emitted = false;
+      const nextChars = [];
+      for (const entry of slot.chars) {
+        if (!matchNames.has(entry.name)) {
+          nextChars.push(entry);
+          continue;
+        }
+        if (!emitted && (floorApp || floorBirth)) {
+          nextChars.push({ name: nextName, appearance: floorApp, birthday: floorBirth });
+          emitted = true;
+        }
+      }
+
+      if (!sameChars(slot.chars, nextChars) && writePatchedRecord(msg, { chars: nextChars }, TAG_NAME, formatText)) {
+        dirty = true;
+      }
+    }
+    return dirty;
+  }
+
+  if (!nextAppearance && !nextBirthday) return false;
+  const lastIdx = findLastAiIndex(chat);
+  if (lastIdx < 0) return false;
+  return writePatchedRecord(
+    chat[lastIdx],
+    {
+      chars: existing => [
+        ...existing,
+        { name: nextName, appearance: nextAppearance, birthday: nextBirthday },
+      ],
+    },
+    TAG_NAME,
+    formatText,
+  );
+}
+
+export function removeCharacter(host, name) {
+  return removeByName(host, 'chars', name);
 }

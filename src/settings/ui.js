@@ -34,19 +34,20 @@ export function renderSettingsView(container, api) {
 
   function renderPromptItem(def) {
     const customVal = s.prompts?.[def.key] || '';
-    const displayVal = customVal || def.defaultText;
     const isCustom = customVal.trim().length > 0;
 
     return `
       <div class="fg-prompt-item" data-prompt-key="${escapeHtml(def.key)}">
-        <div class="fg-card-row">
+        <div class="fg-prompt-head" data-prompt-head>
           <div class="fg-card-title-group">
-            <span class="fg-setting-label">${escapeHtml(def.label)}</span>
-            ${isCustom ? '<span class="fg-pill">已自定义</span>' : ''}
+            <button type="button" class="fg-fold-trigger" data-action="toggle-prompt" aria-expanded="false"><span class="fg-chevron">${ICONS.chevron}</span><span>${escapeHtml(def.label)}</span></button>
+            ${isCustom ? '<span class="fg-pill" data-fg-custom-pill>已自定义</span>' : ''}
           </div>
           <button type="button" class="fg-icon-btn" data-action="reset-prompt" data-key="${escapeHtml(def.key)}" aria-label="还原默认" title="还原默认">${ICONS.reset}</button>
         </div>
-        <textarea id="${escapeHtml(def.domId)}" class="fg-textarea fg-prompt-area" data-prompt-input="${escapeHtml(def.key)}" rows="${def.rows}">${escapeHtml(displayVal)}</textarea>
+        <div class="fg-collapse-grid" aria-hidden="true" inert>
+          <div class="fg-collapse-inner"></div>
+        </div>
       </div>
     `;
   }
@@ -160,6 +161,7 @@ export function renderSettingsView(container, api) {
     cursor[parts[parts.length - 1]] = value;
   }
 
+  const promptListEl = container.querySelector('.fg-prompt-list');
   const promptSwapEl = container.querySelector('[data-fg-prompt-swap]');
   const protocolSlotEl = container.querySelector('[data-fg-slot="protocol"]');
   const secondarySlotEl = container.querySelector('[data-fg-slot="secondary"]');
@@ -167,12 +169,68 @@ export function renderSettingsView(container, api) {
   const depthInput = container.querySelector('[data-protocol-depth]');
   const apiSummaryEl = container.querySelector('[data-fg-api-summary]');
 
+  function syncPromptPill(itemEl, isCustom) {
+    const group = itemEl?.querySelector('.fg-card-title-group');
+    if (!group) return;
+    const existing = group.querySelector('[data-fg-custom-pill]');
+    if (isCustom && !existing) {
+      const pill = document.createElement('span');
+      pill.className = 'fg-pill';
+      pill.setAttribute('data-fg-custom-pill', '');
+      pill.textContent = '已自定义';
+      group.appendChild(pill);
+    } else if (!isCustom && existing) {
+      existing.remove();
+    }
+  }
+
+  function ensurePromptTextarea(itemEl) {
+    const key = itemEl.getAttribute('data-prompt-key');
+    const def = PROMPT_REGISTRY.find(item => item.key === key);
+    const inner = itemEl.querySelector('.fg-collapse-inner');
+    if (!def || !inner || inner.childElementCount > 0) return;
+
+    const customVal = api.getSettings().prompts?.[def.key] || '';
+    const displayVal = customVal || def.defaultText;
+    inner.innerHTML = `
+      <div class="fg-prompt-body">
+        <textarea id="${escapeHtml(def.domId)}" class="fg-textarea fg-prompt-area" data-prompt-input="${escapeHtml(def.key)}" rows="${def.rows}" spellcheck="false">${escapeHtml(displayVal)}</textarea>
+      </div>
+    `;
+    const area = inner.querySelector('[data-prompt-input]');
+    area?.addEventListener('input', () => {
+      const val = area.value;
+      const stored = val === def.defaultText ? '' : val;
+      api.updateSettings(draft => {
+        draft.prompts[def.key] = stored;
+      });
+      syncPromptPill(itemEl, stored.trim().length > 0);
+      void api.refreshTokensOnly();
+    });
+  }
+
+  function setPromptOpen(itemEl, nextOpen) {
+    if (!itemEl) return;
+    if (nextOpen) {
+      ensurePromptTextarea(itemEl);
+    }
+    itemEl.classList.toggle('is-open', nextOpen);
+    itemEl.querySelector('[data-action="toggle-prompt"]')?.setAttribute('aria-expanded', String(nextOpen));
+    const grid = itemEl.querySelector('.fg-collapse-grid');
+    if (grid) {
+      grid.toggleAttribute('aria-hidden', !nextOpen);
+      grid.inert = !nextOpen;
+    }
+  }
+
   function syncDigestModeUI(useSecondary) {
     container.querySelectorAll('[data-protocol-row]').forEach(row => {
       row.classList.toggle('is-disabled', useSecondary);
     });
     if (targetSelect) targetSelect.disabled = useSecondary;
     if (depthInput) depthInput.disabled = useSecondary;
+    const outgoingSlot = useSecondary ? protocolSlotEl : secondarySlotEl;
+    setPromptOpen(outgoingSlot?.querySelector('[data-prompt-key]'), false);
     promptSwapEl?.classList.toggle('is-secondary', useSecondary);
     if (protocolSlotEl) {
       protocolSlotEl.toggleAttribute('aria-hidden', useSecondary);
@@ -272,25 +330,25 @@ export function renderSettingsView(container, api) {
     });
   });
 
-  container.querySelectorAll('[data-prompt-input]').forEach(area => {
-    const key = area.getAttribute('data-prompt-input');
-    const def = PROMPT_REGISTRY.find(item => item.key === key);
-    area.addEventListener('input', () => {
-      const val = area.value;
-      api.updateSettings(draft => {
-        draft.prompts[key] = def && val === def.defaultText ? '' : val;
-      });
-      void api.refreshTokensOnly();
-    });
-  });
-
-  container.querySelectorAll('[data-action="reset-prompt"]').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      const key = btn.getAttribute('data-key');
+  promptListEl?.addEventListener('click', async event => {
+    const resetBtn = event.target.closest('[data-action="reset-prompt"]');
+    if (resetBtn) {
+      const key = resetBtn.getAttribute('data-key');
+      const def = PROMPT_REGISTRY.find(item => item.key === key);
+      const itemEl = resetBtn.closest('[data-prompt-key]');
       api.resetPrompt(key);
       await api.refreshTokensOnly();
-      renderSettingsView(container, api);
-    });
+      const area = itemEl?.querySelector('[data-prompt-input]');
+      if (area && def) area.value = def.defaultText;
+      syncPromptPill(itemEl, false);
+      return;
+    }
+
+    const head = event.target.closest('[data-prompt-head]');
+    if (!head) return;
+    const itemEl = head.closest('[data-prompt-key]');
+    if (!itemEl) return;
+    setPromptOpen(itemEl, !itemEl.classList.contains('is-open'));
   });
 
   const updateBtn = container.querySelector('[data-action="check-update"]');

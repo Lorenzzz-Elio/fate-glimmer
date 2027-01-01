@@ -1,7 +1,7 @@
 import { computeAge } from '../core/time.js';
 import { openCharacterDialog, openConfirmDialog } from '../ui/dialogs.js';
 import { ICONS, escapeHtml } from '../ui/icons.js';
-import { removeManualCharacter, upsertManualCharacter } from './data.js';
+import { removeCharacter, upsertCharacter } from './data.js';
 
 function renderCharacterCard(char, referenceTime) {
   const age = computeAge(char.birthday, referenceTime);
@@ -103,8 +103,9 @@ export function createCharactersView(api, { onToggleRealm } = {}) {
     container.querySelector('[data-action="add-char"]')?.addEventListener('click', async () => {
       const result = await openCharacterDialog();
       if (!result) return;
-      upsertManualCharacter(api.host, result);
-      await api.reconcile({ syncVisibility: false, refreshUI: true });
+      if (upsertCharacter(api.host, result)) {
+        await api.saveChatAndReconcile({ syncVisibility: false, refreshUI: true });
+      }
     });
 
     container.querySelector('[data-fg-characters-content]')?.addEventListener('click', async event => {
@@ -120,16 +121,18 @@ export function createCharactersView(api, { onToggleRealm } = {}) {
       if (action === 'edit-char') {
         const result = await openCharacterDialog({ initial: char });
         if (!result) return;
-        upsertManualCharacter(api.host, result, name);
-        await api.reconcile({ syncVisibility: false, refreshUI: true });
+        if (upsertCharacter(api.host, result, name)) {
+          await api.saveChatAndReconcile({ syncVisibility: false, refreshUI: true });
+        }
       } else if (action === 'del-char') {
         const confirmed = await openConfirmDialog({
           title: '删除角色',
           message: `确认移除「${name}」？`,
         });
         if (!confirmed) return;
-        removeManualCharacter(api.host, name);
-        await api.reconcile({ syncVisibility: false, refreshUI: true });
+        if (removeCharacter(api.host, name)) {
+          await api.saveChatAndReconcile({ syncVisibility: false, refreshUI: true });
+        }
       }
     });
   }

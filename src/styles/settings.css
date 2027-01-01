@@ -55,13 +55,17 @@
   transform: rotate(45deg);
 }
 
-.fg-setting-row {
+.fg-setting-row,
+.fg-prompt-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   height: 44px;
   padding: 0 13px;
+}
+
+.fg-setting-row {
   border-bottom: 1px solid var(--fg-line-soft);
 }
 
@@ -228,13 +232,30 @@
 .fg-prompt-item {
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  padding: 11px 13px;
   border-bottom: 1px solid var(--fg-line-soft);
 }
 
 .fg-prompt-item:last-child {
   border-bottom: 0;
+}
+
+.fg-prompt-head {
+  cursor: pointer;
+  transition: background 0.18s var(--fg-ease);
+}
+
+.fg-prompt-head:hover {
+  background: color-mix(in srgb, var(--fg-text) 2.5%, transparent);
+}
+
+.fg-prompt-item .fg-fold-trigger {
+  font-size: 0.84em;
+  font-weight: 400;
+  color: var(--fg-text);
+}
+
+.fg-prompt-body {
+  padding: 2px 13px 12px;
 }
 
 .fg-prompt-area {

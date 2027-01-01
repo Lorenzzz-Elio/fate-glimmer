@@ -158,8 +158,18 @@ export function createMemoryView(api, { onToggleRealm } = {}) {
             </div>
           </div>
         </div>
-        <div class="fg-view-stack" data-fg-memory-content>
-          <div data-fg-batch-slot hidden></div>
+        <div class="fg-memory-content" data-fg-memory-content>
+          <div class="fg-batch-slot" data-fg-batch-slot aria-hidden="true" inert>
+            <div class="fg-collapse-inner">
+              <div class="fg-batch-bar">
+                <span class="fg-meta fg-batch-count" data-fg-batch-count></span>
+                <div class="fg-row-actions">
+                  <button type="button" class="fg-icon-btn" data-action="toggle-all" aria-label="全选" title="全选">${ICONS.selectAll}</button>
+                  <button type="button" class="fg-icon-btn" data-action="batch-delete" aria-label="删除" title="删除">${ICONS.trash}</button>
+                </div>
+              </div>
+            </div>
+          </div>
           <div class="fg-list" data-fg-memory-list></div>
         </div>
       </div>
@@ -363,22 +373,27 @@ export function createMemoryView(api, { onToggleRealm } = {}) {
   function renderBatchBar(container) {
     const batchSlot = container.querySelector('[data-fg-batch-slot]');
     if (!batchSlot) return;
-    if (selectedKeys.size === 0) {
-      batchSlot.hidden = true;
-      batchSlot.innerHTML = '';
-      return;
-    }
+    const open = selectedKeys.size > 0;
+    batchSlot.classList.toggle('is-open', open);
+    batchSlot.setAttribute('aria-hidden', String(!open));
+    batchSlot.inert = !open;
+    if (!open) return;
+
+    const countEl = batchSlot.querySelector('[data-fg-batch-count]');
+    if (countEl) countEl.textContent = `已选 ${selectedKeys.size} 项`;
+
     const allSelected = currentActiveKeys.size > 0 && selectedKeys.size === currentActiveKeys.size;
-    batchSlot.hidden = false;
-    batchSlot.innerHTML = `
-      <div class="fg-batch-bar">
-        <span class="fg-meta">已选 ${selectedKeys.size} 项</span>
-        <div class="fg-row-actions">
-          <button type="button" class="fg-icon-btn" data-action="toggle-all" aria-label="${allSelected ? '取消全选' : '全选'}" title="${allSelected ? '取消全选' : '全选'}">${allSelected ? ICONS.deselectAll : ICONS.selectAll}</button>
-          <button type="button" class="fg-icon-btn" data-action="batch-delete" aria-label="删除" title="删除">${ICONS.trash}</button>
-        </div>
-      </div>
-    `;
+    const toggleBtn = batchSlot.querySelector('[data-action="toggle-all"]');
+    if (toggleBtn) {
+      const label = allSelected ? '取消全选' : '全选';
+      toggleBtn.setAttribute('aria-label', label);
+      toggleBtn.title = label;
+      const nextIconState = allSelected ? 'deselect' : 'select';
+      if (toggleBtn.dataset.iconState !== nextIconState) {
+        toggleBtn.dataset.iconState = nextIconState;
+        toggleBtn.innerHTML = allSelected ? ICONS.deselectAll : ICONS.selectAll;
+      }
+    }
   }
 
   function syncSelectionUI(container) {

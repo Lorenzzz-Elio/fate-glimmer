@@ -1,7 +1,7 @@
 import { EXT_KEY, TAG_NAME } from '../core/constants.js';
 import { extractLastRecordBlock, parseBatchRecords, parseRecord, stripRecordBlocks } from '../parser/logic.js';
 import { buildBatchExtractPrompt, buildStandaloneExtractPrompt } from '../parser/protocol.js';
-import { applyGeneratedRecord, getChatMeta } from './data.js';
+import { applyGeneratedRecord } from './data.js';
 import { computeTextFingerprint, foldState, getActiveSlot, getSwipeId, getUid } from './logic.js';
 
 function getCleanBody(msg, formatText, tagName = TAG_NAME) {
@@ -208,9 +208,7 @@ export function createExtractRunner({
         if (!exchangeText) continue;
 
         const settings = getSettings();
-        const meta = getChatMeta(host);
-        const manualState = index === chat.length - 1 ? (meta?.manualState || null) : null;
-        const priorState = foldState(chat, manualState, EXT_KEY, { excludeTail: chat.length - index });
+        const priorState = foldState(chat, EXT_KEY, { excludeTail: chat.length - index });
 
         const prompt = buildStandaloneExtractPrompt(settings, {
           time: priorState.time,
@@ -337,13 +335,7 @@ export function createExtractRunner({
     }
 
     const settings = getSettings();
-    const meta = getChatMeta(host);
-    const priorState = foldState(
-      chat,
-      meta?.manualState?.charOverrides ? { charOverrides: meta.manualState.charOverrides } : null,
-      EXT_KEY,
-      { excludeTail: chat.length - targets[0].index },
-    );
+    const priorState = foldState(chat, EXT_KEY, { excludeTail: chat.length - targets[0].index });
     const prompt = buildBatchExtractPrompt({
       targetFloors,
       itemsText,

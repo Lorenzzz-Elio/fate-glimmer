@@ -20,6 +20,8 @@ function normalizeCharEntry(entry) {
   };
 }
 
+const CLUE_DIRECTION_KEY_RE = /^走向\s*[:：=]\s*/;
+
 function normalizeClue(clue) {
   const name = String(clue?.name || '').trim();
   if (!name) return null;
@@ -28,7 +30,7 @@ function normalizeClue(clue) {
     op,
     name,
     detail: op === 'remove' ? '' : String(clue?.detail || '').trim(),
-    direction: op === 'remove' ? '' : String(clue?.direction || '').trim(),
+    direction: op === 'remove' ? '' : String(clue?.direction || '').replace(CLUE_DIRECTION_KEY_RE, '').trim(),
   };
 }
 
@@ -48,7 +50,6 @@ export function normalizeSlot(slot) {
     raw: String(slot.raw || ''),
     hasRecord: Boolean(slot.hasRecord),
     sourceHash: String(slot.sourceHash || ''),
-    updatedAt: Number.isFinite(slot.updatedAt) ? slot.updatedAt : 0,
   };
 }
 
@@ -76,7 +77,6 @@ export function buildSlotFromMessage(message, tagName = TAG_NAME, parsedText = u
     raw: parsed.raw,
     hasRecord: parsed.hasRecord,
     sourceHash,
-    updatedAt: Date.now(),
   };
 }
 
@@ -87,39 +87,7 @@ export function getActiveSlot(message, extKey) {
   return normalizeSlot(slot);
 }
 
-function resolveCharOverrideAnchor(entry, fullUidToIndex, end, excludeTail) {
-  if (entry.afterUid === '') return -1;
-  if (typeof entry.afterUid === 'string' && fullUidToIndex.has(entry.afterUid)) {
-    const idx = fullUidToIndex.get(entry.afterUid);
-    return idx < end ? idx : null;
-  }
-  if (Number.isInteger(entry.afterFloor)) {
-    if (entry.afterFloor >= end && excludeTail > 0) return null;
-    return Math.min(entry.afterFloor - 1, end - 1);
-  }
-  return end - 1;
-}
-
-function applyCharOverridesAt(charMap, bucket) {
-  if (!bucket) return;
-  for (const { name, entry } of bucket) {
-    if (entry.deleted) {
-      charMap.delete(name);
-    } else {
-      const prev = charMap.get(name);
-      charMap.set(name, {
-        name,
-        appearance: String(entry.appearance || '').trim(),
-        birthday: normalizeBirthday(entry.birthday),
-        updatedFloor: prev?.updatedFloor ?? null,
-        updatedUid: prev?.updatedUid || '',
-        manual: true,
-      });
-    }
-  }
-}
-
-export function foldState(chat, manualState = null, extKey = EXT_KEY, options = {}) {
+export function foldState(chat, extKey = EXT_KEY, options = {}) {
   let time = '';
   const charMap = new Map();
   const clueMap = new Map();
@@ -127,100 +95,47 @@ export function foldState(chat, manualState = null, extKey = EXT_KEY, options = 
   const list = Array.isArray(chat) ? chat : [];
   const end = Math.max(0, list.length - excludeTail);
 
-  const charOverrideBuckets = new Map();
-  const charOverrides = manualState && typeof manualState === 'object' ? manualState.charOverrides : null;
-  if (charOverrides && typeof charOverrides === 'object') {
-    const fullUidToIndex = new Map();
-    for (let i = 0; i < list.length; i++) {
-      const msg = list[i];
-      if (!msg || msg.is_user) continue;
-      const uid = getUid(msg, extKey);
-      if (uid) fullUidToIndex.set(uid, i);
-    }
-    for (const [rawName, entry] of Object.entries(charOverrides)) {
-      if (!entry || typeof entry !== 'object') continue;
-      const name = String(entry.name || rawName || '').trim();
-      if (!name) continue;
-      const anchor = resolveCharOverrideAnchor(entry, fullUidToIndex, end, excludeTail);
-      if (anchor === null) continue;
-      if (!charOverrideBuckets.has(anchor)) {
-        charOverrideBuckets.set(anchor, []);
-      }
-      charOverrideBuckets.get(anchor).push({ name, entry });
-    }
-  }
-
-  applyCharOverridesAt(charMap, charOverrideBuckets.get(-1));
-
   for (let i = 0; i < end; i++) {
     const msg = list[i];
-    if (msg && !msg.is_user) {
-      const slot = getActiveSlot(msg, extKey);
-      if (slot) {
-        if (slot.time) {
-          time = slot.time;
-        }
+    if (!msg || msg.is_user) continue;
+    const slot = getActiveSlot(msg, extKey);
+    if (!slot) continue;
 
-        const uid = getUid(msg, extKey);
-        for (const entry of slot.chars) {
-          const key = entry.name.trim();
-          if (!key) continue;
-          const prev = charMap.get(key);
-          const appearance = entry.appearance || prev?.appearance || '';
-          const birthday = entry.birthday || prev?.birthday || '';
-          if (!prev && !appearance && !birthday) continue;
-          charMap.set(key, {
-            name: key,
-            appearance,
-            birthday,
-            updatedFloor: i,
-            updatedUid: uid,
-          });
-        }
-
-        for (const clue of slot.clues) {
-          const key = clue.name.trim();
-          if (!key) continue;
-          if (clue.op === 'remove') {
-            clueMap.delete(key);
-          } else {
-            clueMap.set(key, {
-              name: key,
-              detail: clue.detail,
-              direction: clue.direction,
-              // SillyTavern floors are 0-based messageId indices (#0, #1, ...).
-              updatedFloor: i,
-              updatedUid: uid,
-            });
-          }
-        }
-      }
-    }
-    applyCharOverridesAt(charMap, charOverrideBuckets.get(i));
-  }
-
-  if (manualState && typeof manualState === 'object') {
-    if (typeof manualState.timeOverride === 'string' && manualState.timeOverride.trim().length > 0) {
-      time = normalizeStoryTime(manualState.timeOverride);
+    if (slot.time) {
+      time = slot.time;
     }
 
-    const overrides = manualState.clueOverrides;
-    if (overrides && typeof overrides === 'object') {
-      for (const [rawName, entry] of Object.entries(overrides)) {
-        const name = String(entry?.name || rawName || '').trim();
-        if (!name) continue;
-        if (entry?.deleted) {
-          clueMap.delete(name);
-        } else if (entry && typeof entry === 'object') {
-          clueMap.set(name, {
-            name,
-            detail: String(entry.detail || '').trim(),
-            direction: String(entry.direction || '').trim(),
-            updatedFloor: clueMap.get(name)?.updatedFloor ?? null,
-            updatedUid: clueMap.get(name)?.updatedUid || '',
-            manual: true,
-          });
-        }
+    const uid = getUid(msg, extKey);
+    for (const entry of slot.chars) {
+      const key = entry.name.trim();
+      if (!key) continue;
+      const prev = charMap.get(key);
+      const appearance = entry.appearance || prev?.appearance || '';
+      const birthday = entry.birthday || prev?.birthday || '';
+      if (!prev && !appearance && !birthday) continue;
+      charMap.set(key, {
+        name: key,
+        appearance,
+        birthday,
+        updatedFloor: i,
+        updatedUid: uid,
+      });
+    }
+
+    for (const clue of slot.clues) {
+      const key = clue.name.trim();
+      if (!key) continue;
+      if (clue.op === 'remove') {
+        clueMap.delete(key);
+      } else {
+        clueMap.set(key, {
+          name: key,
+          detail: clue.detail,
+          direction: clue.direction,
+          // SillyTavern floors are 0-based messageId indices (#0, #1, ...).
+          updatedFloor: i,
+          updatedUid: uid,
+        });
       }
     }
   }

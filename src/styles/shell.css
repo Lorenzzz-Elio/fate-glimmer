@@ -191,11 +191,6 @@
   padding: 16px 22px 22px;
   scrollbar-width: thin;
   scrollbar-color: var(--fg-line-strong) transparent;
-  opacity: 0;
-  transform: translateY(7px);
-  transition:
-    opacity 0.42s var(--fg-water-ease),
-    transform 0.48s var(--fg-water-ease);
 }
 
 .fg-body::-webkit-scrollbar { width: 6px; }
@@ -244,9 +239,8 @@
   color: var(--fg-subtle);
 }
 
-.fg-body.is-entered {
-  opacity: 1;
-  transform: translateY(0);
+.fg-body.is-entering {
+  animation: fg-rise-in 0.46s var(--fg-water-ease) both;
 }
 
 @keyframes fg-rise-in {

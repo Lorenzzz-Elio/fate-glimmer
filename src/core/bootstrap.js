@@ -52,8 +52,7 @@ export function bootstrap({ host }) {
   let shell = null;
 
   function getCurrentState(options = {}) {
-    const meta = getChatMeta(host);
-    return foldState(host.getChat(), meta?.manualState || null, EXT_KEY, options);
+    return foldState(host.getChat(), EXT_KEY, options);
   }
 
   function setStatus(next) {

@@ -1,5 +1,5 @@
 import { STORY_TIME_FORMAT, parseStoryTimeParts } from '../core/time.js';
-import { removeManualClue, setManualTime, upsertManualClue } from '../state/data.js';
+import { removeClue, setLatestTime, upsertClue } from '../state/data.js';
 import { openClueDialog, openConfirmDialog, openTextEditDialog } from '../ui/dialogs.js';
 import { ICONS, escapeHtml } from '../ui/icons.js';
 
@@ -175,18 +175,20 @@ export function renderStateView(container, api) {
       title: '编辑时间',
       value: state.time || '',
       rows: 2,
-      placeholder: `${STORY_TIME_FORMAT}（留空恢复自动记录）`,
+      placeholder: STORY_TIME_FORMAT,
     });
     if (next === null) return;
-    setManualTime(api.host, next);
-    await api.reconcile({ syncVisibility: false, refreshUI: true });
+    if (setLatestTime(api.host, next)) {
+      await api.saveChatAndReconcile({ syncVisibility: false, refreshUI: true });
+    }
   });
 
   container.querySelector('[data-action="add-clue"]')?.addEventListener('click', async () => {
     const result = await openClueDialog({ title: '新增伏笔' });
     if (!result) return;
-    upsertManualClue(api.host, result);
-    await api.reconcile({ syncVisibility: false, refreshUI: true });
+    if (upsertClue(api.host, result)) {
+      await api.saveChatAndReconcile({ syncVisibility: false, refreshUI: true });
+    }
   });
 
   container.querySelector('.fg-clue-grid')?.addEventListener('click', async event => {
@@ -201,16 +203,18 @@ export function renderStateView(container, api) {
     if (action === 'edit-clue') {
       const result = await openClueDialog({ title: '编辑伏笔', initial: clue });
       if (!result) return;
-      upsertManualClue(api.host, result, name);
-      await api.reconcile({ syncVisibility: false, refreshUI: true });
+      if (upsertClue(api.host, result, name)) {
+        await api.saveChatAndReconcile({ syncVisibility: false, refreshUI: true });
+      }
     } else if (action === 'del-clue') {
       const confirmed = await openConfirmDialog({
         title: '删除伏笔',
         message: `确认移除「${name}」？`,
       });
       if (!confirmed) return;
-      removeManualClue(api.host, name);
-      await api.reconcile({ syncVisibility: false, refreshUI: true });
+      if (removeClue(api.host, name)) {
+        await api.saveChatAndReconcile({ syncVisibility: false, refreshUI: true });
+      }
     }
   });
 }

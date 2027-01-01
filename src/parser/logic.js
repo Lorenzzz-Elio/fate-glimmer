@@ -57,43 +57,76 @@ export function upsertRecordBlock(text, rawRecord, tagName = TAG_NAME) {
   return base ? `${base}\n\n${cleanRecord}` : cleanRecord;
 }
 
-function patchRecordInner(inner, { mem, time }) {
-  const hasTimeUpdate = time !== undefined;
-  const hasMemUpdate = mem !== undefined;
-  const nextTime = hasTimeUpdate ? normalizeStoryTime(time) : '';
-  const nextMem = hasMemUpdate ? String(mem ?? '').trim() : '';
+function cleanInlineText(value, stripPipes = false) {
+  const flat = String(value ?? '').replace(/\s*\r?\n\s*/g, ' ').trim();
+  return stripPipes ? flat.replace(/[|｜]+/g, '，') : flat;
+}
 
-  const keptLines = [];
-  let activeField = null;
-  const lines = String(inner || '').replace(/\r\n?/g, '\n').split('\n');
+function serializeCharLine(entry) {
+  const name = cleanInlineText(entry?.name, true);
+  const appearance = cleanInlineText(entry?.appearance);
+  const birthday = normalizeBirthday(cleanInlineText(entry?.birthday, true));
+  if (!name || (!appearance && !birthday)) return '';
+  const parts = [name];
+  if (appearance) parts.push(`外貌:${appearance}`);
+  if (birthday) parts.push(`生日:${birthday}`);
+  return `char:${parts.join('|')}`;
+}
 
-  for (const rawLine of lines) {
+function serializeClueLine(entry) {
+  const name = cleanInlineText(entry?.name, true);
+  if (!name) return '';
+  if (entry?.op === 'remove') return `-clue:${name}`;
+  const detail = cleanInlineText(entry?.detail, true);
+  const direction = cleanInlineText(entry?.direction).replace(CLUE_DIRECTION_KEY_RE, '').trim();
+  if (direction) return `clue:${name}|${detail}|${direction}`;
+  if (detail) return `clue:${name}|${detail}`;
+  return `clue:${name}`;
+}
+
+function patchRecordInner(inner, { mem, time, chars, clues }) {
+  const buckets = { other: [], time: [], char: [], clue: [], mem: [] };
+  let activeField = 'other';
+
+  for (const rawLine of String(inner || '').replace(/\r\n?/g, '\n').split('\n')) {
     const trimmed = rawLine.trim();
     if (!trimmed) continue;
-
     const directive = parseLineDirective(trimmed);
     if (directive) {
-      activeField = directive.key === '-clue' ? null : directive.key;
-      if (directive.key === 'time' && hasTimeUpdate) continue;
-      if (directive.key === 'mem' && hasMemUpdate) continue;
-      keptLines.push(trimmed);
-      continue;
+      const bucketKey = directive.key === '-clue' ? 'clue' : directive.key;
+      buckets[bucketKey].push(trimmed);
+      activeField = directive.key === '-clue' ? 'other' : bucketKey;
+    } else {
+      buckets[activeField].push(trimmed);
     }
-
-    if (activeField === 'time' && hasTimeUpdate) continue;
-    if (activeField === 'mem' && hasMemUpdate) continue;
-    keptLines.push(trimmed);
   }
 
-  const output = [];
-  if (hasTimeUpdate && nextTime) {
-    output.push(`time:${nextTime}`);
+  const parsedExisting = (chars !== undefined || clues !== undefined) ? parseRecordInner(inner, '') : null;
+
+  if (time !== undefined) {
+    const nextTime = normalizeStoryTime(time);
+    buckets.time = nextTime ? [`time:${nextTime}`] : [];
   }
-  output.push(...keptLines);
-  if (hasMemUpdate && nextMem) {
-    output.push(`mem:${nextMem}`);
+  if (chars !== undefined) {
+    const nextChars = typeof chars === 'function' ? chars(parsedExisting.chars) : chars;
+    buckets.char = (Array.isArray(nextChars) ? nextChars : []).map(serializeCharLine).filter(Boolean);
   }
-  return output.join('\n');
+  if (clues !== undefined) {
+    const nextClues = typeof clues === 'function' ? clues(parsedExisting.clues) : clues;
+    buckets.clue = (Array.isArray(nextClues) ? nextClues : []).map(serializeClueLine).filter(Boolean);
+  }
+  if (mem !== undefined) {
+    const nextMem = String(mem ?? '').trim();
+    buckets.mem = nextMem ? [`mem:${nextMem}`] : [];
+  }
+
+  return [
+    ...buckets.other,
+    ...buckets.time,
+    ...buckets.char,
+    ...buckets.clue,
+    ...buckets.mem,
+  ].join('\n');
 }
 
 function removeSliceCleanly(text, start, end) {
@@ -146,6 +179,7 @@ export function patchRecordBlock(text, patch = {}, tagName = TAG_NAME, options =
 const EMPTY_FIELD_RE = /^(?:无|未知|不详|暂无|略|-+|—+|none|null|n\/a)$/i;
 const CHAR_APPEARANCE_KEY_RE = /^外貌\s*[:：=]\s*(.*)$/;
 const CHAR_BIRTHDAY_KEY_RE = /^生日\s*[:：=]\s*(.*)$/;
+const CLUE_DIRECTION_KEY_RE = /^走向\s*[:：=]\s*/;
 
 function splitCharParts(raw) {
   const parts = String(raw || '')
@@ -199,7 +233,7 @@ function splitClueParts(raw) {
     op: 'upsert',
     name,
     detail: parts[1] || '',
-    direction: parts.slice(2).join('｜').trim(),
+    direction: parts.slice(2).join('｜').replace(CLUE_DIRECTION_KEY_RE, '').trim(),
   };
 }
 
